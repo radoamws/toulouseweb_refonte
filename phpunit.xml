@@ -55,6 +55,10 @@
         App\Http\Controllers\WebCronTransportController) — même principe
         que WEBCRON_SECRET ci-dessus. -->
         <env name="WEBCRON_TRANSPORT_SECRET" value="test-webcron-transport-secret-value"/>
+        <!-- 3e WebCron, séparé (voir WebCronNewsTest et
+        App\Http\Controllers\WebCronNewsController) — même principe que
+        WEBCRON_SECRET ci-dessus. -->
+        <env name="WEBCRON_NEWS_SECRET" value="test-webcron-news-secret-value"/>
         <!-- Adresse fictive pour tester l'envoi des notifications admin
         (Mail::fake() dans les tests concernés — aucun email réel n'est
         jamais envoyé pendant la suite de tests). -->

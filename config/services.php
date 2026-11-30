@@ -88,6 +88,18 @@ return [
     ],
 
     /*
+     * 3e WebCron, SÉPARÉ des deux précédents (demande client, 29/11/2026) :
+     * `scrape:news` doit tourner plusieurs fois par jour (matin/midi/soir),
+     * pas une fois comme le reste de `webcron:run` — voir docblock de
+     * App\Http\Controllers\WebCronNewsController pour pourquoi ça ne peut
+     * pas se faire simplement en augmentant la fréquence de `webcron:run`
+     * tout entier.
+     */
+    'webcron_news' => [
+        'secret' => env('WEBCRON_NEWS_SECRET'),
+    ],
+
+    /*
      * Destinataires des notifications internes (nouveau contenu à modérer
      * depuis un formulaire public — contact, annonce, événement, fiche
      * annuaire, actualité). Demande client, voir App\Support\AdminNotifier

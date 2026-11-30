@@ -3,5 +3,6 @@ Disallow: /admin
 Disallow: /track-click
 Disallow: /webcron
 Disallow: /webcron-transport
+Disallow: /webcron-news
 
 Sitemap: https://toulouseweb.com/sitemap.xml

@@ -17,6 +17,7 @@ use App\Http\Controllers\RedirectFallbackController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\TransportController;
 use App\Http\Controllers\WebCronController;
+use App\Http\Controllers\WebCronNewsController;
 use App\Http\Controllers\WebCronTransportController;
 use Illuminate\Support\Facades\Route;
 
@@ -193,6 +194,13 @@ Route::get('/webcron/{token}', WebCronController::class)
 Route::get('/webcron-transport/{token}', WebCronTransportController::class)
     ->middleware('throttle:10,1')
     ->name('webcron.transport');
+
+// 3e WebCron séparé (demande client, 29/11/2026) — voir docblock de
+// WebCronNewsController : `scrape:news` doit tourner plusieurs fois par
+// jour, contrairement au reste de `webcron:run`.
+Route::get('/webcron-news/{token}', WebCronNewsController::class)
+    ->middleware('throttle:10,1')
+    ->name('webcron.news');
 
 // Redirections 301 administrables (brief §15) — dernier recours, seulement
 // consulté quand aucune route ci-dessus ne correspond.

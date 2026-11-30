@@ -54,13 +54,13 @@
 
             <div class="grid gap-5 sm:grid-cols-2">
                 <div>
-                    <label for="start_date" class="block text-sm font-medium text-ink-700">Date de début *</label>
+                    <label for="start_date" class="block text-sm font-medium text-ink-700">Date début de parution *</label>
                     <input type="date" name="start_date" id="start_date" required value="{{ old('start_date', $current['start_date']) }}"
                         class="mt-1 w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none">
                     <x-ui.field-error name="start_date" />
                 </div>
                 <div>
-                    <label for="end_date" class="block text-sm font-medium text-ink-700">Date de fin *</label>
+                    <label for="end_date" class="block text-sm font-medium text-ink-700">Date de fin de parution *</label>
                     <input type="date" name="end_date" id="end_date" required value="{{ old('end_date', $current['end_date']) }}"
                         class="mt-1 w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none">
                     <x-ui.field-error name="end_date" />

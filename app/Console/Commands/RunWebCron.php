@@ -46,9 +46,13 @@ class RunWebCron extends Command
         $this->call('sitemap:generate');
         $this->call('scrape:cinema');
         $this->call('scrape:events');
-        // Actualités locales (demande client, 20/11/2026 — voir
-        // App\Services\Scraping\News\LeJournalToulousainDriver).
-        $this->call('scrape:news');
+        // `scrape:news` (actualités locales, voir
+        // App\Services\Scraping\News\LeJournalToulousainDriver) n'est VOLONTAIREMENT
+        // plus appelé ici depuis le 29/11/2026 (demande client : des
+        // actualités de la veille, côté source, n'apparaissaient encore sur
+        // ToulouseWeb que le lendemain) — tourne désormais sur son propre
+        // WebCron séparé, plusieurs fois par jour, voir
+        // App\Http\Controllers\WebCronNewsController.
         // Doublons agenda (demande client, 19-23/09/2026, voir
         // TECHNICAL_DOCUMENTATION.md §47/§55) — trouvé le 23/09/2026 : ce
         // n'est PAS un artefact ponctuel de migration, OpenAgenda republie

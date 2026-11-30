@@ -226,6 +226,17 @@ Solution retenue : `App\Console\Commands\RunWebCron` (`php artisan webcron:run`)
 
 Après le tout premier déploiement de cette fonctionnalité, lancer l'import une première fois manuellement par SSH (`php artisan transport:import-tisseo-schedule`) plutôt que d'attendre le premier déclenchement du nouveau WebCron — les tables restent vides tant que cette commande n'a pas tourné au moins une fois.
 
+### 3e tâche planifiée — actualités (scraping plusieurs fois par jour, 29/11/2026)
+
+`scrape:news` (actualités locales reprises du flux RSS du Journal Toulousain, voir App\Services\Scraping\News\LeJournalToulousainDriver) est VOLONTAIREMENT exposé par une **URL WebCron séparée** de `webcron:run`, voir docblock de `App\Http\Controllers\WebCronNewsController` : contrairement au reste des tâches quotidiennes, une actualité publiée côté source doit apparaître sur ToulouseWeb le jour même, pas seulement au prochain passage du WebCron principal (une fois par jour, à 08:00) — d'où un passage matin/midi/soir rien que pour celle-ci, sans pour autant faire tourner `webcron:run` tout entier à cette fréquence (son digest newsletter quotidien fractionnerait sinon l'envoi en plusieurs digests partiels par jour, voir docblock du contrôleur).
+
+**À configurer dans le manager Infomaniak, EN PLUS des deux tâches précédentes** ("Planificateur de tâches" → "Planifier une tâche") :
+1. **Nom de la tâche** : libre, ex. `Actualités ToulouseWeb (scraping)`.
+2. **URL à exécuter** : domaine du site + `/webcron-news/<WEBCRON_NEWS_SECRET>` (valeur exacte du `.env` de production, DIFFÉRENTE de `WEBCRON_SECRET` et `WEBCRON_TRANSPORT_SECRET`).
+3. **Fréquence : 3 fois par jour**, ex. 08:00 / 13:00 / 19:00 — ou un cran plus souvent si l'interface Infomaniak le propose sans surcoût (sans risque, `scrape:news` est un simple upsert par `external_ref`, sûr à rejouer).
+
+`WEBCRON_NEWS_SECRET` : générer une vraie valeur différente des deux autres, même commande que ci-dessus.
+
 ### Checklist avant bascule DNS / mise en ligne définitive
 
 - [ ] `APP_ENV=production` et `APP_DEBUG=false` (jamais de stack trace exposée, brief §18).
@@ -289,7 +300,7 @@ ssh-keygen -t ed25519 -C "deploy-toulouseweb" -f deploy_key -N ""
   ```
 - [ ] Données de production transférées une fois vers la base vide déjà créée (le CI/CD ne déploie que du CODE, jamais de données) : export de la base locale déjà migrée/vérifiée (`mysqldump toulouseweb > dump.sql`) puis import dans la base Infomaniak (`mysql` en SSH, ou l'outil d'import du manager Infomaniak).
 - [ ] Médias déjà résolus (`storage/app/public/...`, voir §22/§23) transférés une fois par `rsync`/`scp` séparé vers `<DEPLOY_PATH>/storage/app/public/` sur le serveur (le rsync du CI exclut délibérément `storage/app`, voir ci-dessus).
-- [ ] `WEBCRON_SECRET` et `WEBCRON_TRANSPORT_SECRET` renseignés dans le `.env` de production (`php artisan tinker --execute="echo Str::random(40);"` pour en générer un, valeurs DIFFÉRENTES) — voir sections "Tâche planifiée (WebCron Infomaniak)" et "2e tâche planifiée — itinéraire transports" ci-dessous pour les enregistrer côté manager.
+- [ ] `WEBCRON_SECRET`, `WEBCRON_TRANSPORT_SECRET` et `WEBCRON_NEWS_SECRET` renseignés dans le `.env` de production (`php artisan tinker --execute="echo Str::random(40);"` pour en générer un, valeurs DIFFÉRENTES) — voir sections "Tâche planifiée (WebCron Infomaniak)", "2e tâche planifiée — itinéraire transports" et "3e tâche planifiée — actualités" ci-dessous pour les enregistrer côté manager.
 - [ ] Premier push sur `main` (ou déclenchement manuel) : suivre l'exécution dans l'onglet "Actions" du dépôt.
 
 **Rollback** : `git revert <commit>` + push sur `main` (redéploie automatiquement l'état précédent), ou ré-exécuter manuellement le workflow sur un commit/tag antérieur (bouton "Run workflow", champ "Use workflow from"). Les migrations de ce projet sont additives — un rollback de code reste presque toujours compatible avec le schéma déjà en place, voir `TECHNICAL_DOCUMENTATION.md` §14.
