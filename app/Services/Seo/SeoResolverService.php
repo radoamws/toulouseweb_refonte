@@ -48,7 +48,6 @@ class SeoResolverService
             'canonical_url' => $seo?->canonical_url ?: $this->generateCanonical($model),
             'robots' => $seo?->robots ?: 'index,follow',
             'og_image' => $seo?->og_image ?: $this->generateImage($model),
-            'structured_data' => $seo?->structured_data,
         ];
     }
 

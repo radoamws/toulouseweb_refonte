@@ -16,10 +16,8 @@ class SeoMeta extends Model
 
     protected $fillable = [
         'seoable_type', 'seoable_id', 'title', 'description', 'keywords', 'canonical_url',
-        'robots', 'og_image', 'structured_data',
+        'robots', 'og_image',
     ];
-
-    protected $casts = ['structured_data' => 'array'];
 
     public function seoable(): MorphTo
     {

@@ -1,4 +1,34 @@
+@php
+    // Schema.org Product/Offer (audit SEO, 26/11/2026) — seule entité
+    // publique sans structured data jusqu'ici (Listing/Event/News/Movie en
+    // ont tous une, voir leurs show.blade.php respectifs). `offers` n'est
+    // ajouté que si un prix existe : un `Offer` sans `price` est invalide
+    // pour Google (voir annuaire/show.blade.php pour le même principe de
+    // cohérence stricte entre JSON-LD et affichage réel).
+    $offers = $classified->price ? array_filter([
+        '@type' => 'Offer',
+        'price' => (string) $classified->price,
+        'priceCurrency' => 'EUR',
+        'availability' => 'https://schema.org/InStock',
+        'url' => $classified->publicUrl(),
+        'validThrough' => optional($classified->expires_at)->toIso8601String(),
+    ]) : null;
+
+    $jsonLd = array_filter([
+        '@context' => 'https://schema.org',
+        '@type' => 'Product',
+        'name' => $classified->title,
+        'description' => $classified->description ? trim(strip_tags($classified->description)) : null,
+        'image' => $classified->getFirstMediaUrl('photos') ?: null,
+        'offers' => $offers,
+    ]);
+@endphp
+
 <x-layouts.app :seo="$seo">
+    @push('head')
+        <script type="application/ld+json">{!! json_encode($jsonLd) !!}</script>
+    @endpush
+
     <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
         <x-ui.breadcrumb :items="[
             ['label' => 'Annonces', 'href' => '/annonces'],

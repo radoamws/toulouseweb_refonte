@@ -353,4 +353,48 @@ class SeoAuditFixesTest extends TestCase
         $this->assertStringContainsString('rel="nofollow"', $prev[0] ?? '');
         $this->assertStringContainsString('rel="nofollow"', $next[0] ?? '');
     }
+
+    /**
+     * Audit SEO, 26/11/2026 : les annonces étaient la seule entité publique
+     * sans structured data (Listing/Event/News/Movie en ont toutes une).
+     */
+    public function test_classified_show_renders_product_json_ld_with_a_price(): void
+    {
+        $category = ClassifiedCategory::create(['name' => 'Véhicules', 'slug' => 'vehicules-jsonld-test']);
+        $classified = Classified::create([
+            'category_id' => $category->id, 'title' => 'Vélo à vendre jsonld',
+            'slug' => 'velo-a-vendre-jsonld', 'description' => 'Bon état', 'price' => 150,
+            'contact_email' => 'a@example.test', 'status' => 'published',
+        ]);
+
+        $html = $this->get('/annonces/velo-a-vendre-jsonld')->assertOk()->getContent();
+        preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $matches);
+        $jsonLd = collect($matches[1])->map(fn ($json) => json_decode($json, true))
+            ->first(fn ($data) => ($data['@type'] ?? null) === 'Product');
+
+        $this->assertNotNull($jsonLd);
+        $this->assertSame('Vélo à vendre jsonld', $jsonLd['name']);
+        $this->assertSame('150', $jsonLd['offers']['price']);
+        $this->assertSame('EUR', $jsonLd['offers']['priceCurrency']);
+        $this->assertSame($classified->publicUrl(), $jsonLd['offers']['url']);
+    }
+
+    /** Une annonce sans prix ne doit jamais produire un `Offer` invalide (sans `price`) aux yeux de Google. */
+    public function test_classified_show_json_ld_omits_offers_without_a_price(): void
+    {
+        $category = ClassifiedCategory::create(['name' => 'Dons', 'slug' => 'dons-jsonld-test']);
+        Classified::create([
+            'category_id' => $category->id, 'title' => 'Dons objets jsonld',
+            'slug' => 'dons-objets-jsonld', 'description' => 'À donner', 'price' => null,
+            'contact_email' => 'a@example.test', 'status' => 'published',
+        ]);
+
+        $html = $this->get('/annonces/dons-objets-jsonld')->assertOk()->getContent();
+        preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $matches);
+        $jsonLd = collect($matches[1])->map(fn ($json) => json_decode($json, true))
+            ->first(fn ($data) => ($data['@type'] ?? null) === 'Product');
+
+        $this->assertNotNull($jsonLd);
+        $this->assertArrayNotHasKey('offers', $jsonLd);
+    }
 }
