@@ -59,6 +59,43 @@ class AgendaFrontRedesignTest extends TestCase
         }
     }
 
+    /**
+     * Tri par défaut demandé par le client (01/12/2026) : date de FIN la plus
+     * proche en premier, pas la date de début — un événement commencé plus
+     * tôt mais qui se termine plus tard doit donc passer APRÈS un événement
+     * commencé plus tard mais qui se termine plus tôt.
+     */
+    public function test_events_are_ordered_by_closest_end_date_first(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::create(2026, 10, 1));
+
+        try {
+            Event::create([
+                'title' => 'Festival qui commence tôt et finit tard', 'slug' => 'commence-tot-finit-tard',
+                'status' => 'published', 'start_date' => '2026-10-02', 'end_date' => '2026-10-20',
+            ]);
+            Event::create([
+                'title' => 'Concert qui commence tard et finit tôt', 'slug' => 'commence-tard-finit-tot',
+                'status' => 'published', 'start_date' => '2026-10-15', 'end_date' => '2026-10-16',
+            ]);
+            // Sans end_date (événement d'un seul jour) : trié sur sa start_date (voir Event::scopeUpcoming()).
+            Event::create([
+                'title' => 'Spectacle sans date de fin', 'slug' => 'sans-date-de-fin',
+                'status' => 'published', 'start_date' => '2026-10-10',
+            ]);
+
+            $response = $this->get('/agenda')->assertOk();
+
+            $response->assertSeeInOrder([
+                'Spectacle sans date de fin',
+                'Concert qui commence tard et finit tôt',
+                'Festival qui commence tôt et finit tard',
+            ]);
+        } finally {
+            \Illuminate\Support\Carbon::setTestNow();
+        }
+    }
+
     /** Le calendrier est toujours visible, plus besoin d'un onglet séparé pour le faire apparaître. */
     public function test_calendar_and_list_are_shown_together_without_a_view_toggle(): void
     {

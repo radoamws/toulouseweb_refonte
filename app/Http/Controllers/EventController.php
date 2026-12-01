@@ -102,7 +102,11 @@ class EventController extends Controller
                         ->orWhereHas('categories', fn ($q3) => $q3->where('name', 'like', $term));
                 });
             })
-            ->orderBy('start_date')
+            // Tri par défaut demandé par le client (01/12/2026) : date de FIN
+            // la plus proche en premier, pas la date de début. `COALESCE` car
+            // un événement sur une seule journée a `end_date` NULL (voir
+            // scopeUpcoming()) — on le trie alors sur sa `start_date`.
+            ->orderByRaw('COALESCE(end_date, start_date) ASC')
             ->paginate(24)
             ->withQueryString();
 

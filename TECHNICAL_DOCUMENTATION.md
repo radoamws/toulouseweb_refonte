@@ -2400,3 +2400,11 @@ Augmenter la fréquence de `webcron:run` tout entier (le README documentait déj
 **Solution retenue** : `scrape:news` sort de `webcron:run` et obtient son propre déclencheur HTTP, même principe que la séparation déjà faite pour l'import Tisséo (§70) mais pour une raison de FRÉQUENCE plutôt que de performance — voir docblock de `App\Http\Controllers\WebCronNewsController`, route `/webcron-news/{token}`, secret séparé `WEBCRON_NEWS_SECRET`. À paramétrer dans le manager Infomaniak avec 3 horaires dans la journée (matin/midi/soir) sur la même URL — voir README.md. `webcron:run` reste inchangé pour le reste (sitemap, scraping cinéma/agenda, dédoublonnage, rappels d'essai, digest newsletter), toujours une fois par jour.
 
 Tests : `WebCronNewsTest` (même gabarit que `WebCronTransportTest`, §70) — jeton correct déclenche bien `scrape:news` et renvoie 200, jeton invalide/absent 404, route interdite dans `robots.txt`.
+
+## 86. Tri par défaut de /agenda : date de fin la plus proche en premier (01/12/2026, demande client)
+
+**Demande client** : sur `/agenda`, trier par défaut par date de FIN la plus proche en premier, pas par date de début (`EventController::renderIndex()`, auparavant `orderBy('start_date')`).
+
+**Implémentation** : `orderByRaw('COALESCE(end_date, start_date) ASC')`. `end_date` est nullable (événement d'un seul jour, voir `Event::scopeUpcoming()`, §antérieur) — sans `COALESCE`, ces lignes remonteraient en tête de liste (`NULL` traité comme la plus petite valeur en `ASC` côté MySQL) au lieu d'être triées sur leur `start_date`.
+
+Tests : `AgendaFrontRedesignTest::test_events_are_ordered_by_closest_end_date_first()` — un événement commencé plus tôt mais qui finit plus tard doit passer après un événement commencé plus tard mais qui finit plus tôt ; un événement sans `end_date` se trie sur sa `start_date`.
