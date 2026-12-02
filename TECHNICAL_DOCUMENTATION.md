@@ -2420,3 +2420,13 @@ Suite des quick wins de l'audit SEO/performance/attractivité (le volet SEO — 
 **Attractivité — boutons de partage social** : aucune fiche n'en avait. Composant `<x-ui.share-buttons :title="…">` (WhatsApp/Facebook/email, simples liens `wa.me`/`facebook.com/sharer`/`mailto`, sans JavaScript) posé sur les 4 pages de fiche publiques : annonces, agenda, actualités, annuaire.
 
 Tests : `EngagementQuickWinsTest` (boutons de partage sur les 4 types de fiche, présence/absence de la carte selon les coordonnées).
+
+## 88. Bug réel : toutes les images annuaire remplacées par l'image par défaut (02/12/2026)
+
+**Signalé par le client** : *"toute les images des annuaires sont devenus les images par défaut avec la coccinelle"*.
+
+**Cause** : la rectification du 25/11/2026 (`add_annual_renewal_fields_to_listings_table`, §83) a rendu `Listing::isPaid()`/`hasPremiumFeatures()` strictement dépendants de `premium_until` dans le futur — `tier = 'paid'` seul ne suffit plus. Mais la migration du 24/11/2026 (`add_stripe_payment_fields_to_listings_table`) avait volontairement laissé `premium_until` à `NULL` pour **toutes** les fiches déjà existantes ("aucun essai rétroactif"), y compris les fiches migrées avec `tier = 'paid'` (vrais clients payants de l'ancien site, `t_article.payant = 1`, voir `MigrateListings::handle()`). Résultat : dès le déploiement de la rectification, chaque fiche historiquement payante s'est retrouvée traitée comme un abonnement déjà expiré (`isLapsedPaid()` = true), perdant instantanément photo/description/galerie/site web/réservation — sans qu'aucun paiement ou renouvellement n'ait jamais pu se produire entre-temps pour les en sortir.
+
+**Correctif** : migration de données `2026_12_02_100000_backfill_premium_until_for_legacy_paid_listings` — offre à ces fiches une vraie première échéance annuelle (`premium_until = now()->addYear()`), exactement ce qu'aurait fait un admin passant manuellement `tier` à `paid` via `ListingResource`. N'affecte que les fiches `tier = 'paid'` dont `premium_until` est encore `NULL` ; s'exécute automatiquement au prochain déploiement (`artisan migrate --force`), aucune action manuelle requise côté client.
+
+Test : `ListingPaymentTest::test_a_legacy_paid_listing_with_no_premium_until_is_repaired_by_the_backfill_migration()` — reproduit l'état réel en base (`Listing::withoutEvents()`, sinon le hook de création masquerait le bug en fixant lui-même `premium_until`) puis vérifie que la migration répare la fiche.

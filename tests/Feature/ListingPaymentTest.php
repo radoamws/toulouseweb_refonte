@@ -76,6 +76,31 @@ class ListingPaymentTest extends TestCase
         $this->assertTrue($listing->isLapsedPaid());
     }
 
+    /**
+     * Bug réel signalé par le client (02/12/2026) : "toutes les images des
+     * annuaires sont devenues les images par défaut" — causé par les fiches
+     * historiquement payantes migrées avec `tier = 'paid'` mais
+     * `premium_until` resté NULL (voir migration
+     * backfill_premium_until_for_legacy_paid_listings). Reproduit l'état
+     * réel en base (`withoutEvents` : un `create()` normal fixerait
+     * `premium_until` via l'essai gratuit, ce qui masquerait le bug) puis
+     * vérifie que rejouer cette migration de correction répare la fiche.
+     */
+    public function test_a_legacy_paid_listing_with_no_premium_until_is_repaired_by_the_backfill_migration(): void
+    {
+        $listing = Listing::withoutEvents(fn () => $this->makeListing(['tier' => 'paid', 'premium_until' => null]));
+        $this->assertNull($listing->fresh()->premium_until);
+
+        (require database_path('migrations/2026_12_02_100000_backfill_premium_until_for_legacy_paid_listings.php'))->up();
+
+        $listing->refresh();
+        $this->assertNotNull($listing->premium_until);
+        $this->assertTrue($listing->premium_until->isFuture());
+        $this->assertTrue($listing->hasPremiumFeatures());
+        $this->assertTrue($listing->isPaid());
+        $this->assertFalse($listing->isLapsedPaid());
+    }
+
     public function test_paid_at_and_a_one_year_premium_until_are_set_automatically_the_first_time_tier_becomes_paid(): void
     {
         $listing = $this->makeListing();
