@@ -132,4 +132,26 @@ class SiteSettingsTest extends TestCase
         $response = $this->get('/');
         $response->assertSee('branding/toulouseweb-icon.png', false);
     }
+
+    /**
+     * Mise en cache (audit perf, 02/12/2026) : `current()` ne doit plus
+     * toucher la base à chaque appel, mais une sauvegarde doit quand même
+     * immédiatement refléter la nouvelle valeur (pas de cache périmé) — voir
+     * SiteSetting::booted().
+     */
+    public function test_current_is_cached_but_invalidated_on_save(): void
+    {
+        SiteSetting::current();
+
+        $queriesBeforeSecondCall = 0;
+        \Illuminate\Support\Facades\DB::listen(function () use (&$queriesBeforeSecondCall) {
+            $queriesBeforeSecondCall++;
+        });
+        SiteSetting::current();
+        $this->assertSame(0, $queriesBeforeSecondCall, 'un second appel ne devrait déclencher aucune requête SQL');
+
+        SiteSetting::current()->update(['site_name' => 'Nom mis à jour']);
+
+        $this->assertSame('Nom mis à jour', SiteSetting::current()->site_name);
+    }
 }

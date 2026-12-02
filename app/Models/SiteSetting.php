@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\ResolvesImageUrl;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Réglages globaux du site — une seule ligne (singleton), voir migration
@@ -23,10 +24,24 @@ class SiteSetting extends Model
         'google_analytics_id', 'google_site_verification',
     ];
 
+    private const CACHE_KEY = 'site-settings.current';
+
+    /**
+     * Mise en cache (audit perf, 02/12/2026) : lue au moins 4 fois par page
+     * (3x dans SeoResolverService + 1x dans app.blade.php) alors que cette
+     * ligne unique ne change qu'au rythme d'une sauvegarde admin — voir
+     * booted() ci-dessous pour l'invalidation.
+     */
+    protected static function booted(): void
+    {
+        static::saved(fn () => Cache::forget(self::CACHE_KEY));
+        static::deleted(fn () => Cache::forget(self::CACHE_KEY));
+    }
+
     /** Retourne (et crée si besoin) l'unique ligne de réglages, avec des valeurs par défaut cohérentes avec l'existant. */
     public static function current(): self
     {
-        return static::query()->firstOrCreate([], [
+        return Cache::rememberForever(self::CACHE_KEY, fn () => static::query()->firstOrCreate([], [
             'site_name' => 'ToulouseWeb',
             'description' => "Portail local de Toulouse et sa région : actualités, agenda, cinéma, annuaire, annonces.",
             // Vrai logo ToulouseWeb (confirmé identique octet pour octet à
@@ -38,7 +53,7 @@ class SiteSetting extends Model
             // pas dépendre d'un re-upload manuel. `ResolvesImageUrl` renvoie
             // ce chemin absolu tel quel (préfixe "/"), sans résolution disque.
             'logo' => '/branding/toulouseweb-logo.png',
-        ]);
+        ]));
     }
 
     protected function logoUrl(): Attribute

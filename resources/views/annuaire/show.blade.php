@@ -66,6 +66,7 @@
                     <p class="mt-2 text-lg text-ink-600">{{ $listing->short_description }}</p>
                 @endif
             </div>
+            <x-ui.share-buttons :title="$listing->title" />
         </div>
 
         <div class="mt-6 aspect-[16/9] w-full overflow-hidden rounded-2xl bg-ink-100 sm:aspect-[21/9]">
@@ -198,6 +199,16 @@
                             <dt class="font-medium text-ink-500">Adresse</dt>
                             <dd class="text-ink-800">{{ $listing->clean_address }}@if($listing->city), {{ $listing->city }}@endif</dd>
                         </div>
+                    @endif
+                    @if ($listing->lat && $listing->lng)
+                        <div
+                            data-listing-map
+                            data-lat="{{ $listing->lat }}"
+                            data-lng="{{ $listing->lng }}"
+                            class="h-48 w-full overflow-hidden rounded-xl"
+                            role="img"
+                            aria-label="Localisation de {{ $listing->title }} sur la carte"
+                        ></div>
                     @endif
                     {{-- Migrée mais jamais affichée nulle part avant ce correctif
                     (audit SEO/GEO du 11/09/2026, TECHNICAL_DOCUMENTATION.md §30)

@@ -86,6 +86,8 @@
             <p class="mt-2 text-lg text-ink-600">{{ $event->subtitle }}</p>
         @endif
 
+        <x-ui.share-buttons :title="$event->title" class="mt-4" />
+
         <dl class="mt-6 grid gap-4 rounded-2xl border border-ink-100 bg-white p-6 shadow-sm sm:grid-cols-2">
             <div>
                 <dt class="text-sm font-medium text-ink-500">Date</dt>

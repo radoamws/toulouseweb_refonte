@@ -2408,3 +2408,15 @@ Tests : `WebCronNewsTest` (même gabarit que `WebCronTransportTest`, §70) — j
 **Implémentation** : `orderByRaw('COALESCE(end_date, start_date) ASC')`. `end_date` est nullable (événement d'un seul jour, voir `Event::scopeUpcoming()`, §antérieur) — sans `COALESCE`, ces lignes remonteraient en tête de liste (`NULL` traité comme la plus petite valeur en `ASC` côté MySQL) au lieu d'être triées sur leur `start_date`.
 
 Tests : `AgendaFrontRedesignTest::test_events_are_ordered_by_closest_end_date_first()` — un événement commencé plus tôt mais qui finit plus tard doit passer après un événement commencé plus tard mais qui finit plus tôt ; un événement sans `end_date` se trie sur sa `start_date`.
+
+## 87. Suite de l'audit du 26/11/2026 : perf + attractivité (02/12/2026)
+
+Suite des quick wins de l'audit SEO/performance/attractivité (le volet SEO — champ mort `structured_data`, JSON-LD annonces, suppression de `welcome.blade.php` — avait déjà été traité, voir commit `74cd6fd`). Restait : OG image (bloqué sur un visuel à fournir par le client, pas du code), et les 3 points ci-dessous.
+
+**Perf — `SiteSetting::current()` mis en cache** : cette ligne unique était relue à chaque requête (≥4 fois/page : 3x dans `SeoResolverService`, 1x dans `app.blade.php`) alors qu'elle ne change qu'au rythme d'une sauvegarde admin. `Cache::rememberForever()`, invalidé via `booted()` (`saved`/`deleted`) pour ne jamais servir une valeur périmée après une sauvegarde dans `App\Filament\Pages\SiteSettings`. Test : `SiteSettingsTest::test_current_is_cached_but_invalidated_on_save()`.
+
+**Attractivité — carte sur les fiches annuaire** : `listings.lat/lng` existait déjà en base (utilisé uniquement dans le JSON-LD `geo`) mais n'était jamais affiché visuellement. Ajout d'une carte OpenStreetMap (Leaflet, tuiles gratuites, aucune clé API) sur `annuaire/show.blade.php`, affichée uniquement quand les coordonnées existent (`[data-listing-map]`, initialisé par `resources/js/listing-map.js`). Dépendance `leaflet` ajoutée au `package.json`.
+
+**Attractivité — boutons de partage social** : aucune fiche n'en avait. Composant `<x-ui.share-buttons :title="…">` (WhatsApp/Facebook/email, simples liens `wa.me`/`facebook.com/sharer`/`mailto`, sans JavaScript) posé sur les 4 pages de fiche publiques : annonces, agenda, actualités, annuaire.
+
+Tests : `EngagementQuickWinsTest` (boutons de partage sur les 4 types de fiche, présence/absence de la carte selon les coordonnées).
