@@ -119,7 +119,9 @@ class ListingPaymentTest extends TestCase
         $listing->addMedia(UploadedFile::fake()->image('photo.jpg'))->toMediaCollection('logo');
 
         $response = $this->get('/annuaire/fiche/'.$listing->slug)->assertOk();
-        $response->assertSee($listing->getFirstMediaUrl('logo'), false);
+        // `display`, pas l'original : voir App\Models\Concerns\HasOptimizedMediaConversions
+        // (redimensionnement systématique, audit perf, 02/12/2026).
+        $response->assertSee($listing->getFirstMediaUrl('logo', 'display'), false);
     }
 
     public function test_listing_show_page_hides_the_logo_once_the_trial_has_expired_for_a_free_tier(): void
@@ -128,7 +130,7 @@ class ListingPaymentTest extends TestCase
         $listing->addMedia(UploadedFile::fake()->image('photo.jpg'))->toMediaCollection('logo');
 
         $response = $this->get('/annuaire/fiche/'.$listing->slug)->assertOk();
-        $response->assertDontSee($listing->getFirstMediaUrl('logo'), false);
+        $response->assertDontSee($listing->getFirstMediaUrl('logo', 'display'), false);
     }
 
     /** Couvre un vrai bug trouvé en écrivant cette fonctionnalité : `isoFormat()` (Symfony) utilisé initialement au lieu de `translatedFormat()` (convention Carbon/Laravel déjà utilisée ailleurs dans ce projet, voir Event::event_date_range) — la locale `fr` n'étant jamais explicitement configurée côté Carbon dans cette app, seule `translatedFormat()` affiche réellement le mois en français ici. */

@@ -10,7 +10,7 @@
         '@context' => 'https://schema.org',
         '@type' => $listing->isRestaurant() ? 'Restaurant' : 'LocalBusiness',
         'name' => $listing->title,
-        'image' => $hasPremium ? ($listing->getFirstMediaUrl('logo') ?: null) : null,
+        'image' => $hasPremium ? ($listing->getFirstMediaUrl('logo', 'display') ?: null) : null,
         'description' => $hasPremium ? $listing->short_description : null,
         // `clean_phone`, pas `phone` : voir docblock de Listing::cleanPhone()
         // (bug réel corrigé le 08/09/2026, audit SEO final) — 5,5% des
@@ -74,7 +74,7 @@
             24/11/2026) : `x-ui.entity-image` affiche son visuel générique
             par défaut dès que `src` est vide — comportement volontaire, pas
             un bug, voir Listing::hasPremiumFeatures(). --}}
-            <x-ui.entity-image :src="$hasPremium ? $listing->getFirstMediaUrl('logo') : null" :alt="$listing->title" />
+            <x-ui.entity-image :src="$hasPremium ? $listing->getFirstMediaUrl('logo', 'display') : null" :alt="$listing->title" />
         </div>
 
         <div class="mt-8 grid gap-8 lg:grid-cols-3">
@@ -89,7 +89,7 @@
                     nouvel onglet. `photos` : URLs en JSON pour Alpine.js
                     (@js échappe correctement pour un attribut HTML). --}}
                     <div
-                        x-data="{ open: false, index: 0, photos: @js($listing->getMedia('gallery')->map(fn ($m) => $m->getUrl())->values()) }"
+                        x-data="{ open: false, index: 0, photos: @js($listing->getMedia('gallery')->map(fn ($m) => $m->getUrl('display'))->values()) }"
                         @keydown.escape.window="open = false"
                         @keydown.arrow-left.window="if (open) index = (index - 1 + photos.length) % photos.length"
                         @keydown.arrow-right.window="if (open) index = (index + 1) % photos.length"
@@ -104,7 +104,7 @@
                                     class="aspect-square overflow-hidden rounded-xl bg-ink-100"
                                     aria-label="Agrandir la photo {{ $i + 1 }}"
                                 >
-                                    <img src="{{ $photo->getUrl() }}" alt="{{ $listing->title }}" loading="lazy" class="h-full w-full object-cover transition hover:scale-105">
+                                    <img src="{{ $photo->getUrl('card') }}" alt="{{ $listing->title }}" loading="lazy" class="h-full w-full object-cover transition hover:scale-105">
                                 </button>
                             @endforeach
                         </div>
@@ -183,7 +183,7 @@
                         <h2 class="font-heading text-lg font-semibold text-ink-900">Dans la même catégorie</h2>
                         <div class="mt-4 grid gap-4 sm:grid-cols-2">
                             @foreach ($related as $item)
-                                <x-ui.card :href="'/annuaire/fiche/'.$item->slug" :image="$item->hasPremiumFeatures() ? $item->getFirstMediaUrl('logo') : null" :title="$item->title" :meta="$item->city" :track="'listing:'.$item->id.':annuaire_related'" />
+                                <x-ui.card :href="'/annuaire/fiche/'.$item->slug" :image="$item->hasPremiumFeatures() ? $item->getFirstMediaUrl('logo', 'card') : null" :title="$item->title" :meta="$item->city" :track="'listing:'.$item->id.':annuaire_related'" />
                             @endforeach
                         </div>
                     </div>

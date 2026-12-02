@@ -67,7 +67,7 @@ class GenerateSitemap extends Command
 
         Listing::published()->each(function (Listing $l) use ($sitemap) {
             $url = Url::create("/annuaire/fiche/{$l->slug}")->setLastModificationDate($l->updated_at)->setPriority($l->isPaid() ? 0.7 : 0.5);
-            if ($logo = $l->getFirstMediaUrl('logo')) {
+            if ($logo = $l->getFirstMediaUrl('logo', 'display')) {
                 $url->addImage($logo, $l->title);
             }
             $sitemap->add($url);

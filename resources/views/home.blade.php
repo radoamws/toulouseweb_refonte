@@ -120,7 +120,7 @@
                     @foreach ($featuredListings as $listing)
                         <x-ui.card
                             :href="'/annuaire/fiche/'.$listing->slug"
-                            :image="$listing->getFirstMediaUrl('logo')"
+                            :image="$listing->getFirstMediaUrl('logo', 'card')"
                             :eyebrow="$listing->categories->first()?->name"
                             :title="$listing->title"
                             :meta="$listing->city"
@@ -141,7 +141,7 @@
                     @foreach ($latestClassifieds as $classified)
                         <x-ui.card
                             :href="'/annonces/'.$classified->slug"
-                            :image="$classified->getFirstMediaUrl('photos')"
+                            :image="$classified->getFirstMediaUrl('photos', 'card')"
                             :eyebrow="$classified->category?->name"
                             :title="$classified->title"
                             :meta="$classified->price ? number_format($classified->price, 0, ',', ' ').' €' : null"

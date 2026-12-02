@@ -19,7 +19,7 @@
         '@type' => 'Product',
         'name' => $classified->title,
         'description' => $classified->description ? trim(strip_tags($classified->description)) : null,
-        'image' => $classified->getFirstMediaUrl('photos') ?: null,
+        'image' => $classified->getFirstMediaUrl('photos', 'display') ?: null,
         'offers' => $offers,
     ]);
 @endphp
@@ -58,8 +58,8 @@
         <div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
             @if ($classified->getMedia('photos')->isNotEmpty())
                 @foreach ($classified->getMedia('photos') as $photo)
-                    <a href="{{ $photo->getUrl() }}" target="_blank" rel="noopener" class="block aspect-[4/3] w-full overflow-hidden rounded-xl bg-ink-100">
-                        <img src="{{ $photo->getUrl() }}" alt="{{ $classified->title }}" loading="lazy" class="h-full w-full object-cover transition hover:scale-105">
+                    <a href="{{ $photo->getUrl('display') }}" target="_blank" rel="noopener" class="block aspect-[4/3] w-full overflow-hidden rounded-xl bg-ink-100">
+                        <img src="{{ $photo->getUrl('card') }}" alt="{{ $classified->title }}" loading="lazy" class="h-full w-full object-cover transition hover:scale-105">
                     </a>
                 @endforeach
             @else
@@ -91,7 +91,7 @@
                     @foreach ($related as $item)
                         <x-ui.card
                             :href="'/annonces/'.$item->slug"
-                            :image="$item->getFirstMediaUrl('photos')"
+                            :image="$item->getFirstMediaUrl('photos', 'card')"
                             :title="$item->title"
                             :meta="$item->price ? number_format($item->price, 0, ',', ' ').' €' : null"
                             :track="'classified:'.$item->id.':annonces_related'"

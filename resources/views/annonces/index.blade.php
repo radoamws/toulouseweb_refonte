@@ -61,7 +61,7 @@
                     uploadée (visible en admin) ne s'affichait nulle part sur le front. --}}
                     <x-ui.card
                         :href="'/annonces/'.$classified->slug"
-                        :image="$classified->getFirstMediaUrl('photos')"
+                        :image="$classified->getFirstMediaUrl('photos', 'card')"
                         :eyebrow="$classified->category?->name"
                         :title="$classified->title"
                         :meta="$classified->price ? number_format($classified->price, 0, ',', ' ').' €' : null"

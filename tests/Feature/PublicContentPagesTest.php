@@ -211,8 +211,13 @@ class PublicContentPagesTest extends TestCase
         $response->assertSee('Photo précédente');
         $response->assertSee('Photo suivante');
         $response->assertSee('Fermer');
-        // Les 2 photos apparaissent (miniatures + tableau Alpine `photos`).
-        $response->assertSeeInOrder(['salle.jpg', 'terrasse.jpg']);
+        // Les 2 photos apparaissent (miniatures + tableau Alpine `photos`) —
+        // via leur conversion `card`/`display` (redimensionnement
+        // systématique, audit perf, 02/12/2026, voir
+        // App\Models\Concerns\HasOptimizedMediaConversions), pas le fichier
+        // original : on vérifie donc juste le radical du nom de fichier,
+        // sans extension.
+        $response->assertSeeInOrder(['salle', 'terrasse']);
     }
 
     public function test_unpublished_listing_is_not_accessible(): void

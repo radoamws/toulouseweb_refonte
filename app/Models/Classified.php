@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Contracts\HasCloudflarePurgeUrls;
 use App\Contracts\HasGoogleIndexingUrl;
+use App\Models\Concerns\HasOptimizedMediaConversions;
 use App\Models\Concerns\HasSeoMeta;
 use App\Models\Concerns\Trackable;
 use Illuminate\Database\Eloquent\Model;
@@ -26,7 +27,9 @@ use Throwable;
  */
 class Classified extends Model implements HasMedia, HasCloudflarePurgeUrls, HasGoogleIndexingUrl
 {
-    use HasSlug, SoftDeletes, HasSeoMeta, Trackable, InteractsWithMedia;
+    use HasSlug, SoftDeletes, HasSeoMeta, Trackable, InteractsWithMedia, HasOptimizedMediaConversions {
+        HasOptimizedMediaConversions::registerMediaConversions insteadof InteractsWithMedia;
+    }
 
     protected $fillable = [
         'category_id', 'user_id', 'editor_id', 'title', 'slug', 'description', 'price', 'location',

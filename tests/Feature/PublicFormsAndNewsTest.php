@@ -250,7 +250,10 @@ class PublicFormsAndNewsTest extends TestCase
         $classified->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 300))->toMediaCollection('photos');
 
         $response = $this->get('/annonces/'.$classified->slug)->assertOk();
-        $response->assertSee($classified->getFirstMediaUrl('photos'), false);
+        // `card`/`display`, pas l'original : voir App\Models\Concerns\HasOptimizedMediaConversions
+        // (redimensionnement systématique, audit perf, 02/12/2026).
+        $response->assertSee($classified->getFirstMediaUrl('photos', 'card'), false);
+        $response->assertSee($classified->getFirstMediaUrl('photos', 'display'), false);
     }
 
     public function test_classified_without_a_photo_shows_no_broken_image(): void

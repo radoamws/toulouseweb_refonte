@@ -2430,3 +2430,25 @@ Tests : `EngagementQuickWinsTest` (boutons de partage sur les 4 types de fiche, 
 **Correctif** : migration de données `2026_12_02_100000_backfill_premium_until_for_legacy_paid_listings` — offre à ces fiches une vraie première échéance annuelle (`premium_until = now()->addYear()`), exactement ce qu'aurait fait un admin passant manuellement `tier` à `paid` via `ListingResource`. N'affecte que les fiches `tier = 'paid'` dont `premium_until` est encore `NULL` ; s'exécute automatiquement au prochain déploiement (`artisan migrate --force`), aucune action manuelle requise côté client.
 
 Test : `ListingPaymentTest::test_a_legacy_paid_listing_with_no_premium_until_is_repaired_by_the_backfill_migration()` — reproduit l'état réel en base (`Listing::withoutEvents()`, sinon le hook de création masquerait le bug en fixant lui-même `premium_until`) puis vérifie que la migration répare la fiche.
+
+## 89. Redimensionnement systématique des images uploadées (02/12/2026, chantier de l'audit du 26/11/2026)
+
+Avant ce chantier, chaque photo uploadée (logo/galerie annuaire, photos annonces, via `Spatie\MediaLibrary`) était servie **telle quelle** : taille et poids d'origine (souvent plusieurs Mo pour une photo de téléphone), qu'elle soit affichée en toute petite vignette de liste ou en grand sur la fiche détaillée — jamais de redimensionnement ni de format optimisé.
+
+**`App\Models\Concerns\HasOptimizedMediaConversions`** (trait appliqué à `Listing` et `Classified`, les deux seuls modèles `InteractsWithMedia`) déclare 2 conversions, générées automatiquement à l'upload :
+- **`card`** : vignettes (grilles de fiches `x-ui.card`, fiches associées) — recadrée 4/3 (`Fit::Crop`, 640×480).
+- **`display`** : fiche détaillée/galerie plein écran/JSON-LD/sitemap — redimensionnée SANS recadrage (`Fit::Max`, 1600×1600, l'image entière reste visible), mais jamais la résolution brute d'upload.
+
+Les deux au format **WebP** (poids très inférieur à un JPEG à qualité visuelle égale), via GD (confirmée présente en local et en production, voir `ImageSanitizer`, §26-27) — aucune dépendance supplémentaire. Conflit de nom résolu explicitement entre le trait et `Spatie\MediaLibrary\InteractsWithMedia` (qui déclare déjà un `registerMediaConversions()` vide) via la syntaxe PHP `insteadof` dans la clause `use` des deux modèles.
+
+**Traitement asynchrone sans infrastructure supplémentaire** : les conversions sont mises en file par défaut (`queue_conversions_by_default`, config package) — exactement le mécanisme déjà en place pour les autres tâches différées du projet (`queue:work --stop-when-empty`, planifié chaque minute, voir §14/§27), qui anticipait déjà explicitement ce cas d'usage ("traitement d'image"). Aucun worker permanent, aucune configuration supplémentaire requise sur l'hébergement mutualisé.
+
+Toutes les vues publiques utilisant ces images ont été mises à jour pour consommer la conversion adaptée plutôt que l'original (`getFirstMediaUrl('logo', 'card')`, `$photo->getUrl('display')`, etc.) : `annuaire/index.blade.php`, `annuaire/show.blade.php` (hero, galerie/lightbox, fiches associées, JSON-LD), `annonces/index.blade.php`, `annonces/show.blade.php` (galerie, JSON-LD, annonces similaires), `home.blade.php` (widgets annuaire/annonces), `GenerateSitemap.php` (`<image:image>`).
+
+**Backfill des images déjà en ligne** : les conversions ne se génèrent qu'à l'upload (création/modification d'un média) — les photos déjà présentes en production avant ce déploiement n'en ont pas automatiquement. Commande native du package, à lancer **une seule fois** en SSH après ce déploiement :
+```
+php artisan media-library:regenerate --queue-all --force
+```
+`--queue-all` : met chaque régénération en file plutôt que de tout traiter en une seule exécution CLI (évite tout risque de dépassement mémoire/temps sur l'hébergement mutualisé, voir §26) — le `queue:work` déjà planifié absorbe la charge progressivement, quelques médias par minute. `--force` : requis car `APP_ENV=production` bloque la commande par défaut (demande de confirmation impossible en non-interactif).
+
+Tests : `OptimizedMediaConversionsTest` (conversions `card`/`display` générées en WebP pour `Listing` logo/galerie et `Classified` photos, URLs effectivement différentes de l'original, fiche annuaire affiche bien la conversion `card` pour ses vignettes de galerie) ; `ListingPaymentTest`/`PublicFormsAndNewsTest` mis à jour (les anciennes assertions vérifiaient la présence de l'URL ORIGINALE, qui n'apparaît plus nulle part désormais).

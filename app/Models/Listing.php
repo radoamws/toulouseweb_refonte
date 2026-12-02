@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Contracts\HasCloudflarePurgeUrls;
 use App\Contracts\HasGoogleIndexingUrl;
+use App\Models\Concerns\HasOptimizedMediaConversions;
 use App\Models\Concerns\HasSeoMeta;
 use App\Models\Concerns\Trackable;
 use App\Services\Migration\LegacyCleaner;
@@ -34,7 +35,9 @@ use Throwable;
  */
 class Listing extends Model implements HasMedia, HasCloudflarePurgeUrls, HasGoogleIndexingUrl
 {
-    use HasSlug, SoftDeletes, HasSeoMeta, Trackable, InteractsWithMedia;
+    use HasSlug, SoftDeletes, HasSeoMeta, Trackable, InteractsWithMedia, HasOptimizedMediaConversions {
+        HasOptimizedMediaConversions::registerMediaConversions insteadof InteractsWithMedia;
+    }
 
     /**
      * Durée de l'essai gratuit (demande client, 24/11/2026, voir
