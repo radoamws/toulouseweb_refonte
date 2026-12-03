@@ -16,6 +16,7 @@ use App\Mail\Transport\BrevoApiTransport;
 use App\Observers\CloudflarePurgeObserver;
 use App\Observers\GoogleIndexingObserver;
 use App\Observers\NewsletterDraftObserver;
+use App\Observers\RegeneratesFeedsObserver;
 use App\Observers\RegeneratesSitemapObserver;
 use App\Observers\SubmitterSubscriptionObserver;
 use App\Services\Cache\CloudflareCachePurger;
@@ -66,6 +67,13 @@ class AppServiceProvider extends ServiceProvider
         Category::class, Listing::class, EventCategory::class, Event::class,
         Cinema::class, Movie::class, News::class, Classified::class,
     ];
+
+    /**
+     * Modèles réellement présents dans un flux RSS (voir
+     * App\Console\Commands\GenerateFeeds) — contrairement à SITEMAP_MODELS,
+     * n'inclut QUE les 3 contenus "flux" (pas l'annuaire ni le cinéma).
+     */
+    protected const FEED_MODELS = [News::class, Event::class, Classified::class];
 
     /**
      * Modèles dont le passage au statut "published" doit générer un
@@ -171,6 +179,10 @@ class AppServiceProvider extends ServiceProvider
 
         foreach (self::SITEMAP_MODELS as $model) {
             $model::observe(RegeneratesSitemapObserver::class);
+        }
+
+        foreach (self::FEED_MODELS as $model) {
+            $model::observe(RegeneratesFeedsObserver::class);
         }
 
         foreach (self::NEWSLETTER_DRAFT_MODELS as $model) {

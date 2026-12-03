@@ -20,6 +20,10 @@
 # CRUD admin, voir TECHNICAL_DOCUMENTATION.md §24) — jamais figé dans un
 # commit, même logique que /public/storage ci-dessus.
 /public/sitemap.xml
+# Flux RSS (voir App\Console\Commands\GenerateFeeds), même logique.
+/public/actualites.xml
+/public/agenda.xml
+/public/annonces.xml
 /storage/*.key
 /storage/pail
 /vendor

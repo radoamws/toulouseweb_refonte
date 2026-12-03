@@ -44,6 +44,11 @@ class RunWebCron extends Command
     {
         $this->call('queue:work', ['--stop-when-empty' => true]);
         $this->call('sitemap:generate');
+        // Flux RSS (voir App\Console\Commands\GenerateFeeds) — régénéré ici
+        // quotidiennement (couvre agenda/annonces), et à nouveau plusieurs
+        // fois/jour par WebCronNewsController juste après scrape:news (pour
+        // que le flux actualités reste aussi frais que son contenu source).
+        $this->call('feed:generate');
         $this->call('scrape:cinema');
         $this->call('scrape:events');
         // `scrape:news` (actualités locales, voir

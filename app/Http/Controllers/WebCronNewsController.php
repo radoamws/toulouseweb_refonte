@@ -38,7 +38,18 @@ class WebCronNewsController extends Controller
         }
 
         Artisan::call('scrape:news');
+        $output = Artisan::output();
 
-        return response(Artisan::output(), 200)->header('Content-Type', 'text/plain');
+        // Flux RSS actualités (voir App\Console\Commands\GenerateFeeds) —
+        // régénéré ici, en plus du passage quotidien de RunWebCron, pour que
+        // actualites.xml reste frais à chaque passage de ce WebCron dédié
+        // (matin/midi/soir), pas seulement une fois par jour. Sortie
+        // concaténée (pas juste la dernière) : `Artisan::call()` réinitialise
+        // `Artisan::output()` à chaque appel de plus haut niveau, contrairement
+        // aux `$this->call()` imbriqués d'une Command (voir RunWebCron).
+        Artisan::call('feed:generate');
+        $output .= Artisan::output();
+
+        return response($output, 200)->header('Content-Type', 'text/plain');
     }
 }

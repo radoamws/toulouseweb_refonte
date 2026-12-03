@@ -22,6 +22,11 @@ Artisan::command('inspire', function () {
 Schedule::command('queue:work --stop-when-empty')->everyMinute()->withoutOverlapping();
 Schedule::command('sitemap:generate')->daily();
 
+// Flux RSS (actualités/agenda/annonces, demande client, 03/12/2026) — voir
+// App\Console\Commands\GenerateFeeds. Régénéré aussi plusieurs fois/jour
+// via WebCronNewsController (actualités), cette ligne ne sert qu'en local.
+Schedule::command('feed:generate')->daily();
+
 // Scraping cinéma (brief §7/§9) — fréquence quotidienne : les nouveaux
 // films sortent en général le mercredi, une vérification quotidienne
 // suffit largement et reste légère pour l'API distante.

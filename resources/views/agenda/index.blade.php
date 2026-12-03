@@ -16,6 +16,9 @@
 @endphp
 
 <x-layouts.app :seo="$seo">
+    @push('head')
+        <link rel="alternate" type="application/rss+xml" title="Agenda — ToulouseWeb" href="{{ url('/agenda.xml') }}">
+    @endpush
     @if ($jsonLd)
         @push('head')
             <script type="application/ld+json">{!! json_encode($jsonLd) !!}</script>

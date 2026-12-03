@@ -20,6 +20,9 @@ class WebCronTest extends TestCase
     protected function tearDown(): void
     {
         @unlink(public_path('sitemap.xml'));
+        @unlink(public_path('actualites.xml'));
+        @unlink(public_path('agenda.xml'));
+        @unlink(public_path('annonces.xml'));
         parent::tearDown();
     }
 
@@ -48,6 +51,15 @@ class WebCronTest extends TestCase
         $sitemap = file_get_contents(public_path('sitemap.xml'));
         $this->assertStringContainsString((string) config('app.url'), $sitemap);
         $this->assertStringNotContainsString('attacker.example', $sitemap);
+
+        // `feed:generate` (appelé par ce même `webcron:run`) utilise aussi
+        // `route()`/`url()` — même risque, même protection globale
+        // (`URL::forceRootUrl()`), vérifié ici pour les 3 flux RSS.
+        foreach (['actualites.xml', 'agenda.xml', 'annonces.xml'] as $feed) {
+            $xml = file_get_contents(public_path($feed));
+            $this->assertStringContainsString((string) config('app.url'), $xml);
+            $this->assertStringNotContainsString('attacker.example', $xml);
+        }
     }
 
     public function test_wrong_token_returns_404_not_403(): void

@@ -2452,3 +2452,26 @@ php artisan media-library:regenerate --queue-all --force
 `--queue-all` : met chaque régénération en file plutôt que de tout traiter en une seule exécution CLI (évite tout risque de dépassement mémoire/temps sur l'hébergement mutualisé, voir §26) — le `queue:work` déjà planifié absorbe la charge progressivement, quelques médias par minute. `--force` : requis car `APP_ENV=production` bloque la commande par défaut (demande de confirmation impossible en non-interactif).
 
 Tests : `OptimizedMediaConversionsTest` (conversions `card`/`display` générées en WebP pour `Listing` logo/galerie et `Classified` photos, URLs effectivement différentes de l'original, fiche annuaire affiche bien la conversion `card` pour ses vignettes de galerie) ; `ListingPaymentTest`/`PublicFormsAndNewsTest` mis à jour (les anciennes assertions vérifiaient la présence de l'URL ORIGINALE, qui n'apparaît plus nulle part désormais).
+
+## 90. Flux RSS de syndication (actualités/agenda/annonces, 03/12/2026, 2e chantier de l'audit du 26/11/2026)
+
+Demande client : offrir un moyen standard pour un agrégateur/lecteur de flux externe de suivre le contenu de ToulouseWeb, choisi parmi 4 options proposées (avec le redimensionnement d'images, §89). Périmètre volontairement limité aux 3 contenus réellement "flux" du site — **actualités, agenda, annonces** — à l'exclusion de l'annuaire (`Listing`, fiches pérennes consultées à la demande, pas un flux d'actualité) et du cinéma (déjà couvert par sitemap/JSON-LD).
+
+**`App\Console\Commands\GenerateFeeds` (`feed:generate`)** régénère 3 fichiers RSS 2.0 **statiques** (`public/actualites.xml`, `agenda.xml`, `annonces.xml`), exactement la même architecture que `sitemap:generate` (§13/§24) et pour la même raison : éviter qu'un scraping externe répété (lecteur de flux qui repasse toutes les X minutes) ne déclenche une requête DB à chaque fois, sur un hébergement mutualisé sans cache applicatif.
+
+Contenu de chaque flux (limité à 50 items, les plus récents) :
+- **`actualites.xml`** : `News::published()`, triées par `published_at` décroissant — titre, lien, `excerpt` en description, `<enclosure>` si image.
+- **`agenda.xml`** : `Event::published()->upcoming()` (même filtre que `/agenda`, voir `Event::scopeUpcoming()`) — un événement passé ne doit jamais apparaître dans un flux "à venir".
+- **`annonces.xml`** : `Classified` publiées et non expirées (même filtre inline que `ClassifiedController::renderIndex()`).
+
+**Régénération à deux niveaux, même principe que le sitemap** :
+1. **Immédiate** (`App\Jobs\RegenerateFeeds` + `App\Observers\RegeneratesFeedsObserver`, observés sur `News`/`Event`/`Classified` via `AppServiceProvider::FEED_MODELS`) — dispatché en file à chaque sauvegarde/suppression/restauration admin, `ShouldBeUnique` (même déduplication que `RegenerateSitemap`, voir §24).
+2. **Filet de sécurité périodique** — `feed:generate` appelé directement par `RunWebCron` (quotidien, couvre agenda/annonces) ET par `WebCronNewsController` juste après `scrape:news` (plusieurs fois/jour, pour que `actualites.xml` reste aussi frais que le scraping d'actualités lui-même, voir §82).
+
+Liens `<link rel="alternate" type="application/rss+xml">` ajoutés dans le `<head>` des 3 pages d'index correspondantes (`actualites/index.blade.php`, `agenda/index.blade.php`, `annonces/index.blade.php`) — autodécouverte par les navigateurs/lecteurs de flux.
+
+URLs toujours générées via `route()`/`url()` — protégées par `URL::forceRootUrl()` (déjà en place globalement, voir §27/bug du 15/09/2026) contre un Host de requête falsifié, vérifié explicitement dans `WebCronTest` pour les 3 flux en plus du sitemap.
+
+`public/*.xml` générés (`sitemap.xml`, `actualites.xml`, `agenda.xml`, `annonces.xml`) jamais commités (`.gitignore`) — absents en premier démarrage local tant que `feed:generate`/`sitemap:generate` n'a pas tourné au moins une fois.
+
+Tests : `GenerateFeedsTest` (contenu de chaque flux, filtre publié/à venir/non expiré, `<enclosure>` sur image, dispatch du job de régénération) ; `WebCronNewsTest`/`WebCronTest` étendus (régénération déclenchée par les deux WebCrons, protection Host falsifié).
