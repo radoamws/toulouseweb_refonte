@@ -50,7 +50,7 @@ class GenerateSitemap extends Command
         $sitemap = Sitemap::create()
             ->add(Url::create('/')->setPriority(1.0)->setChangeFrequency(Url::CHANGE_FREQUENCY_DAILY));
 
-        foreach (['/annuaire', '/agenda', '/cinema', '/actualites', '/annonces', '/contact', '/transports'] as $path) {
+        foreach (['/annuaire', '/agenda', '/cinema', '/actualites', '/annonces', '/contact', '/transports', '/recherche'] as $path) {
             $sitemap->add(Url::create($path)->setPriority(0.8)->setChangeFrequency(Url::CHANGE_FREQUENCY_DAILY));
         }
 

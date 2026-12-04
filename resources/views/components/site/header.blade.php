@@ -80,8 +80,21 @@
         confortable — d'où le menu compact ci-dessous (padding/espaces
         réduits, texte toujours plus grand qu'à l'origine) : seul moyen de
         respecter à la fois "visible dès 1200px" ET "texte plus gros/gras"
-        sans tronquer la barre. --}}
-        <nav class="hidden items-center gap-0.5 nav:flex" aria-label="Navigation principale">
+        sans tronquer la barre.
+
+        L'ajout ultérieur de la loupe "Rechercher" et du bouton "Mon
+        compte"/"Se connecter" (chantiers du 26/11 et du 17/11/2026) a
+        repoussé cette limite : repéré le 04/12/2026 (retour client : "je ne
+        vois pas la loupe") que ces deux blocs pouvaient finir poussés hors
+        du cadre visible à 1200px, sans aucun moyen de les atteindre. Plutôt
+        que de re-deviner un espacement pixel par pixel (impossible à
+        vérifier dans cet environnement sans navigateur réel), tout le bloc
+        nav+Publier+loupe+compte est regroupé dans UN SEUL conteneur
+        `overflow-x-auto` : en cas de manque de place, on peut toujours faire
+        défiler cette bande horizontalement pour atteindre la loupe/le
+        compte plutôt que de les perdre complètement hors écran. --}}
+        <div class="hidden min-w-0 flex-1 items-center justify-end gap-1 overflow-x-auto nav:flex [&::-webkit-scrollbar]:hidden" style="scrollbar-width: none;">
+        <nav class="flex shrink-0 items-center gap-0.5" aria-label="Navigation principale">
             <div class="relative" @mouseleave="annuaireOpen = false">
                 <button
                     type="button"
@@ -157,7 +170,7 @@
             @endforeach
         </nav>
 
-        <div class="relative hidden shrink-0 nav:block" @mouseleave="publishOpen = false">
+        <div class="relative shrink-0" @mouseleave="publishOpen = false">
             <button
                 type="button"
                 @click="publishOpen = !publishOpen"
@@ -187,27 +200,48 @@
             </div>
         </div>
 
+        {{-- Recherche unifiée (chantier "optimisations" du 26/11/2026, voir
+        App\Http\Controllers\SearchController) — icône seule, pas de texte,
+        pour ne pas surcharger une nav déjà dense. --}}
+        <a
+            href="{{ route('recherche.index') }}"
+            class="inline-flex shrink-0 items-center justify-center rounded-full p-2 text-ink-700 hover:bg-ink-50"
+            aria-label="Rechercher sur ToulouseWeb"
+        >
+            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
+            </svg>
+        </a>
+
         {{-- Compte éditeur (demande client, 17/11/2026, point 3) — guard
         `editor` dédié (voir config/auth.php), totalement indépendant de
         l'auth admin Filament : un admin qui navigue sur le site public ne
         voit "Se connecter" que s'il n'est PAS connecté sur CE guard précis. --}}
-        <div class="relative hidden shrink-0 nav:block" @mouseleave="accountOpen = false">
+        <div class="relative shrink-0" @mouseleave="accountOpen = false">
             @auth('editor')
+                {{-- Icône seule entre 1200 et 1536px (place limitée en mode
+                menu compact, voir docblock du conteneur englobant
+                nav+Publier+loupe+compte ci-dessus) — texte complet au-delà. --}}
                 <button
                     type="button"
                     @click="accountOpen = !accountOpen"
                     @mouseenter="accountOpen = true"
-                    class="inline-flex items-center gap-1 rounded-full border border-ink-200 px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50"
+                    class="inline-flex items-center gap-1 rounded-full border border-ink-200 px-2.5 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 2xl:px-3"
                     :aria-expanded="accountOpen.toString()"
+                    aria-label="Mon compte"
                 >
-                    Mon compte
-                    <svg class="h-4 w-4 shrink-0 transition-transform" :class="{ 'rotate-180': accountOpen }" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <svg class="h-5 w-5 shrink-0 2xl:hidden" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M10 9a3.5 3.5 0 100-7 3.5 3.5 0 000 7zm-6.5 8a6.5 6.5 0 1113 0 .75.75 0 01-.75.75h-11.5A.75.75 0 013.5 17z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="hidden 2xl:inline">Mon compte</span>
+                    <svg class="hidden h-4 w-4 shrink-0 transition-transform 2xl:block" :class="{ 'rotate-180': accountOpen }" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                         <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
                     </svg>
                 </button>
                 <div x-show="accountOpen" x-transition x-cloak class="absolute right-0 top-full w-56 pt-1">
                     <div class="rounded-xl border border-ink-100 bg-white p-2 shadow-lg">
                         <a href="{{ route('editeur.mes-publications') }}" class="block rounded-lg px-3 py-2 text-sm text-ink-700 hover:bg-brand-50 hover:text-brand-700">Mes publications</a>
+                        <a href="{{ route('editeur.favoris') }}" class="block rounded-lg px-3 py-2 text-sm text-ink-700 hover:bg-brand-50 hover:text-brand-700">Mes favoris</a>
                         <form method="POST" action="{{ route('editeur.deconnexion') }}">
                             @csrf
                             <button type="submit" class="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink-700 hover:bg-brand-50 hover:text-brand-700">Déconnexion</button>
@@ -221,11 +255,15 @@
                     type="button"
                     @click="accountOpen = !accountOpen"
                     @mouseenter="accountOpen = true"
-                    class="inline-flex items-center gap-1 rounded-full border border-ink-200 px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50"
+                    class="inline-flex items-center gap-1 rounded-full border border-ink-200 px-2.5 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-50 2xl:px-3"
                     :aria-expanded="accountOpen.toString()"
+                    aria-label="Se connecter"
                 >
-                    Se connecter
-                    <svg class="h-4 w-4 shrink-0 transition-transform" :class="{ 'rotate-180': accountOpen }" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <svg class="h-5 w-5 shrink-0 2xl:hidden" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fill-rule="evenodd" d="M10 9a3.5 3.5 0 100-7 3.5 3.5 0 000 7zm-6.5 8a6.5 6.5 0 1113 0 .75.75 0 01-.75.75h-11.5A.75.75 0 013.5 17z" clip-rule="evenodd" />
+                    </svg>
+                    <span class="hidden 2xl:inline">Se connecter</span>
+                    <svg class="hidden h-4 w-4 shrink-0 transition-transform 2xl:block" :class="{ 'rotate-180': accountOpen }" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                         <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
                     </svg>
                 </button>
@@ -236,6 +274,7 @@
                     </div>
                 </div>
             @endauth
+        </div>
         </div>
 
         <button
@@ -254,8 +293,17 @@
         </button>
     </div>
 
-    <nav x-show="mobileOpen" x-cloak x-transition class="border-t border-ink-100 px-4 pb-4 nav:hidden" aria-label="Navigation mobile">
-        <p class="mt-3 px-3 text-xs font-semibold uppercase tracking-wide text-ink-400">Annuaire</p>
+    {{-- Retour client (04/12/2026) : menu devenu trop long, les entrées du
+    bas (favoris, connexion...) étaient hors écran et inatteignables. Le
+    header étant `sticky` (pas `fixed`), un menu plus haut que le viewport
+    restant pousse la suite de la page mais ne garantit pas que le
+    navigateur scrolle jusqu'en bas tout seul — on borne donc explicitement
+    la hauteur du panneau à l'espace visible sous l'entête (h-16 = 4rem) et
+    on le rend défilable lui-même. --}}
+    <nav x-show="mobileOpen" x-cloak x-transition class="max-h-[calc(100vh-4rem)] overflow-y-auto overscroll-contain border-t border-ink-100 px-4 pb-4 nav:hidden" aria-label="Navigation mobile">
+        <a href="{{ route('recherche.index') }}" class="mt-3 block rounded-lg px-3 py-2 text-sm font-medium text-ink-700 hover:bg-brand-50">Rechercher</a>
+        <div class="my-2 border-t border-ink-100"></div>
+        <p class="px-3 text-xs font-semibold uppercase tracking-wide text-ink-400">Annuaire</p>
         @foreach ($annuaireNav as $item)
             <a href="{{ $item['href'] }}" class="block rounded-lg px-3 py-2 text-sm text-ink-700 hover:bg-brand-50">{{ $item['label'] }}</a>
         @endforeach
@@ -277,6 +325,7 @@
         <p class="px-3 text-xs font-semibold uppercase tracking-wide text-ink-400">Mon compte</p>
         @auth('editor')
             <a href="{{ route('editeur.mes-publications') }}" class="block rounded-lg px-3 py-2 text-sm text-ink-700 hover:bg-brand-50">Mes publications</a>
+            <a href="{{ route('editeur.favoris') }}" class="block rounded-lg px-3 py-2 text-sm text-ink-700 hover:bg-brand-50">Mes favoris</a>
             <form method="POST" action="{{ route('editeur.deconnexion') }}">
                 @csrf
                 <button type="submit" class="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink-700 hover:bg-brand-50">Déconnexion</button>

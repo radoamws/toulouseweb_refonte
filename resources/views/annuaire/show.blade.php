@@ -66,7 +66,10 @@
                     <p class="mt-2 text-lg text-ink-600">{{ $listing->short_description }}</p>
                 @endif
             </div>
-            <x-ui.share-buttons :title="$listing->title" />
+            <div class="flex shrink-0 items-center gap-2">
+                <x-ui.favorite-button :model="$listing" />
+                <x-ui.share-buttons :title="$listing->title" />
+            </div>
         </div>
 
         <div class="mt-6 aspect-[16/9] w-full overflow-hidden rounded-2xl bg-ink-100 sm:aspect-[21/9]">

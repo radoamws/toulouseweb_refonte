@@ -135,6 +135,12 @@ class Classified extends Model implements HasMedia, HasCloudflarePurgeUrls, HasG
         return route('annonces.bySlug', $this->slug);
     }
 
+    /** Voir App\Models\Favorite / App\Http\Controllers\FavoriteController — même clé que UnifiedSearchService::TYPES. */
+    public function favoriteType(): string
+    {
+        return 'classified';
+    }
+
     public function isPubliclyVisible(): bool
     {
         return $this->status === 'published';

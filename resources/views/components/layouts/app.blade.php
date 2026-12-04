@@ -68,6 +68,14 @@
     <link rel="icon" type="image/png" href="{{ asset('branding/toulouseweb-icon.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('branding/toulouseweb-icon.png') }}">
 
+    {{-- PWA (chantier "optimisations" du 26/11/2026, voir public/manifest.json
+    et public/sw.js) — installable sur mobile/desktop, page hors-ligne de repli. --}}
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <meta name="theme-color" content="#a63f23">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="ToulouseWeb">
+    <link rel="apple-touch-icon" href="{{ asset('branding/toulouseweb-icon-192.png') }}">
+
     <title>{{ $seo['title'] }}</title>
     <meta name="description" content="{{ $seo['description'] }}">
     @if (! empty($seo['keywords']))
@@ -114,9 +122,10 @@
 
     {{-- WebSite + SearchAction (08/09/2026, audit SEO final) — manquant avant
     ce correctif, condition pour l'éligibilité à la "sitelinks search box"
-    dans les résultats Google. Aucune recherche unifiée sur tout le site
-    n'existe (chaque section a son propre `?q=`) : l'annuaire est pris comme
-    cible représentative (plus gros volume de contenu, ~3000 fiches). --}}
+    dans les résultats Google. Ciblait l'annuaire comme repli "représentatif"
+    tant qu'aucune recherche unifiée n'existait (chaque section n'avait que
+    son propre `?q=`) — pointe désormais vers la vraie recherche unifiée
+    (chantier "optimisations" du 26/11/2026, voir App\Http\Controllers\SearchController). --}}
     <script type="application/ld+json">
     {!! json_encode([
         '@@context' => 'https://schema.org',
@@ -127,7 +136,7 @@
             '@type' => 'SearchAction',
             'target' => [
                 '@type' => 'EntryPoint',
-                'urlTemplate' => url('/annuaire').'?q={search_term_string}',
+                'urlTemplate' => url('/recherche').'?q={search_term_string}',
             ],
             'query-input' => 'required name=search_term_string',
         ],
@@ -170,5 +179,7 @@
     </main>
 
     <x-site.footer />
+
+    <x-ui.pwa-install-banner />
 </body>
 </html>

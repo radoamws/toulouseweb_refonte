@@ -7,6 +7,7 @@ use App\Http\Controllers\ContactController;
 use App\Http\Controllers\EditorAuthController;
 use App\Http\Controllers\EditorDashboardController;
 use App\Http\Controllers\EventController;
+use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ListingController;
 use App\Http\Controllers\ListingPaymentController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\LlmsTxtController;
 use App\Http\Controllers\NewsController;
 use App\Http\Controllers\NewsletterSubscriptionController;
 use App\Http\Controllers\RedirectFallbackController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\TransportController;
 use App\Http\Controllers\WebCronController;
@@ -153,6 +155,14 @@ Route::middleware('auth:editor')->group(function () {
     Route::put('/mon-compte/actualites/{news}/modifier', [NewsController::class, 'updateOwned'])->name('editeur.actualites.modifier.store');
     Route::get('/mon-compte/annuaire/{listing}/modifier', [ListingController::class, 'editOwned'])->name('editeur.annuaire.modifier');
     Route::put('/mon-compte/annuaire/{listing}/modifier', [ListingController::class, 'updateOwned'])->name('editeur.annuaire.modifier.store');
+
+    // Favoris/liste de suivi (chantier "optimisations" du 26/11/2026, 5e/5,
+    // voir App\Http\Controllers\FavoriteController) — réutilise le compte
+    // éditeur existant, jamais un second système de comptes.
+    Route::get('/mon-compte/favoris', [FavoriteController::class, 'index'])->name('editeur.favoris');
+    Route::post('/mon-compte/favoris/basculer', [FavoriteController::class, 'toggle'])
+        ->middleware('throttle:30,1')
+        ->name('editeur.favoris.basculer');
 });
 
 // Contact (brief §11).
@@ -179,6 +189,15 @@ Route::post('/newsletter/inscription', [NewsletterSubscriptionController::class,
     ->name('newsletter.subscribe');
 Route::get('/newsletter/desinscription/{token}', [NewsletterSubscriptionController::class, 'unsubscribe'])
     ->name('newsletter.unsubscribe');
+
+// Recherche unifiée + alertes email (chantier "optimisations" du
+// 26/11/2026, voir App\Http\Controllers\SearchController).
+Route::get('/recherche', [SearchController::class, 'index'])->name('recherche.index');
+Route::post('/recherche/alerte', [SearchController::class, 'storeAlert'])
+    ->middleware('throttle:5,1')
+    ->name('recherche.alerte.store');
+Route::get('/recherche/alerte/desinscription/{token}', [SearchController::class, 'unsubscribeAlert'])
+    ->name('recherche.alerte.unsubscribe');
 
 // Déclencheur WebCron (hébergement mutualisé Infomaniak, pas de crontab
 // serveur — voir App\Console\Commands\RunWebCron et

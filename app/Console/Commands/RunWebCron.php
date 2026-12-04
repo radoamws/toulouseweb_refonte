@@ -95,6 +95,13 @@ class RunWebCron extends Command
         // le laisser sans ce second passage retarderait l'envoi réel d'un
         // jour complet (jusqu'au prochain webcron).
         $this->call('newsletter:send-entity-digest');
+
+        // Alertes email de la recherche unifiée (voir
+        // App\Console\Commands\SendSearchAlerts) — même raisonnement que le
+        // digest newsletter juste au-dessus : mis en file ici, nécessite le
+        // même second `queue:work` ci-dessous.
+        $this->call('search-alerts:send');
+
         $this->call('queue:work', ['--stop-when-empty' => true]);
 
         return self::SUCCESS;

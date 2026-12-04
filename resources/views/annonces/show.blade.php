@@ -50,7 +50,10 @@
             <p class="mt-2 text-2xl font-bold text-brand-700">{{ number_format($classified->price, 0, ',', ' ') }} €</p>
         @endif
 
-        <x-ui.share-buttons :title="$classified->title" class="mt-4" />
+        <div class="mt-4 flex items-center gap-2">
+            <x-ui.favorite-button :model="$classified" />
+            <x-ui.share-buttons :title="$classified->title" />
+        </div>
 
         {{-- Bug réel trouvé et corrigé (15/09/2026, demande client) : les photos
         uploadées (visibles en admin, jusqu'à 8 via SpatieMediaLibraryFileUpload)

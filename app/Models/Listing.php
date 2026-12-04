@@ -364,6 +364,12 @@ class Listing extends Model implements HasMedia, HasCloudflarePurgeUrls, HasGoog
         return route('annuaire.show', $this->slug);
     }
 
+    /** Voir App\Models\Favorite / App\Http\Controllers\FavoriteController — même clé que UnifiedSearchService::TYPES. */
+    public function favoriteType(): string
+    {
+        return 'listing';
+    }
+
     public function isPubliclyVisible(): bool
     {
         return $this->status === 'published';

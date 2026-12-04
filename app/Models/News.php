@@ -189,6 +189,12 @@ class News extends Model implements HasCloudflarePurgeUrls, HasGoogleIndexingUrl
         return route('actualites.bySlug', $this->slug);
     }
 
+    /** Voir App\Models\Favorite / App\Http\Controllers\FavoriteController — même clé que UnifiedSearchService::TYPES. */
+    public function favoriteType(): string
+    {
+        return 'news';
+    }
+
     /** Reproduit exactement la condition de scopePublished() — voir son docblock (piège DATE vs DATETIME). */
     public function isPubliclyVisible(): bool
     {

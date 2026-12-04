@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\SubmitterNotifier;
 use Illuminate\Auth\Passwords\CanResetPassword;
 use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -130,5 +131,24 @@ class Editor extends Authenticatable implements CanResetPasswordContract
     public function listings(): HasMany
     {
         return $this->hasMany(Listing::class);
+    }
+
+    /**
+     * Favoris (chantier "optimisations" du 26/11/2026, 5e/5, voir migration
+     * `create_favorites_table`) — DU CONTENU APPARTENANT À D'AUTRES,
+     * contrairement à `listings()`/`events()`/etc. ci-dessus (ses PROPRES
+     * publications).
+     */
+    public function favorites(): HasMany
+    {
+        return $this->hasMany(Favorite::class);
+    }
+
+    public function hasFavorited(Model $model): bool
+    {
+        return $this->favorites()
+            ->where('favoritable_type', $model->getMorphClass())
+            ->where('favoritable_id', $model->getKey())
+            ->exists();
     }
 }

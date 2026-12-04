@@ -234,6 +234,12 @@ class Event extends Model implements HasCloudflarePurgeUrls, HasGoogleIndexingUr
         return route('agenda.bySlug', $this->slug);
     }
 
+    /** Voir App\Models\Favorite / App\Http\Controllers\FavoriteController — même clé que UnifiedSearchService::TYPES. */
+    public function favoriteType(): string
+    {
+        return 'event';
+    }
+
     /** `EventController::show()` autorise aussi 'expired' (page accessible, juste hors listing) — voir son docblock. */
     public function isPubliclyVisible(): bool
     {

@@ -69,7 +69,10 @@
         <h1 class="mt-3 font-heading text-3xl font-bold text-ink-900">{{ $news->title }}</h1>
         <p class="mt-2 text-sm text-ink-500">{{ $news->published_at?->translatedFormat('d F Y') }}</p>
 
-        <x-ui.share-buttons :title="$news->title" class="mt-4" />
+        <div class="mt-4 flex items-center gap-2">
+            <x-ui.favorite-button :model="$news" />
+            <x-ui.share-buttons :title="$news->title" />
+        </div>
 
         {{-- Informations pratiques de l'événement décrit par l'article (demande
         client, 03/09/2026) — chaque ligne n'apparaît que si elle a une valeur. --}}

@@ -144,6 +144,34 @@ php artisan images:sliders        # images de sliders (recherche large, peu de c
 - **Contenus expirés** : `php artisan content:mark-expired` (planifié quotidiennement) garde le statut des événements/annonces cohérent une fois leur date dépassée — le filtrage public par date, lui, ne dépend pas de cette commande.
 - **GEO/AI Search** : `/llms.txt` (convention llmstxt.org) résume le site pour les agents IA — complémentaire de robots.txt (aucun crawler IA bloqué) et des données structurées Schema.org déjà posées sur chaque page.
 
+## Nouvelles fonctionnalités (audit "optimisations" du 26/11/2026)
+
+### Flux RSS
+
+Trois flux RSS permettent à n'importe quel visiteur de suivre le contenu de ToulouseWeb depuis son propre lecteur de flux (Feedly, Thunderbird, etc.), sans avoir à revenir sur le site :
+
+- `https://toulouseweb.com/actualites.xml` — dernières actualités
+- `https://toulouseweb.com/agenda.xml` — événements à venir
+- `https://toulouseweb.com/annonces.xml` — dernières petites annonces
+
+Ils sont aussi **auto-détectés par le navigateur** (icône de flux dans la barre d'adresse) depuis les pages `/actualites`, `/agenda` et `/annonces`. Mis à jour automatiquement à chaque publication (pas d'action de votre part) — détail technique : `TECHNICAL_DOCUMENTATION.md` §90.
+
+### Recherche unifiée + alertes email
+
+`https://toulouseweb.com/recherche` (icône loupe dans le menu) cherche en une seule fois dans les actualités, l'agenda, l'annuaire et les annonces — jusqu'ici, chaque rubrique n'avait qu'une recherche limitée à son propre contenu.
+
+Un visiteur peut aussi s'inscrire à une **alerte email** sur sa recherche ("Soyez alerté(e) des nouveautés") : il reçoit un email récapitulatif dès qu'un nouveau contenu correspondant est publié (un seul email par jour maximum, jamais un par contenu).
+
+⚠️ **Action de votre part avant le premier envoi réel** : comme pour la newsletter, aucun email d'alerte ne part tant que vous n'avez pas donné votre accord explicite. Pour l'activer, ajoutez `SEARCH_ALERTS_SENDING_ENABLED=true` dans le `.env` de production (modification manuelle, le déploiement ne la fait jamais automatiquement). Tant que cette variable reste absente/à `false`, les inscriptions sont bien enregistrées mais aucun email ne part.
+
+### Favoris
+
+Un visiteur déjà inscrit (ou qui s'inscrit) via "Se connecter" / "S'inscrire" peut cliquer sur le cœur présent sur toute fiche annuaire, événement, actualité ou annonce pour l'ajouter à ses favoris, puis retrouver sa liste dans "Mon compte" > "Mes favoris". Réutilise le compte existant (le même qui sert déjà à gérer ses propres publications) — pas de second système de compte à part.
+
+### PWA (installation sur mobile/ordinateur)
+
+Le site peut être "installé" comme une application (icône sur l'écran d'accueil mobile, fenêtre dédiée sur ordinateur) via le menu du navigateur ("Ajouter à l'écran d'accueil" / "Installer l'application"). Affiche une page de repli propre en cas de perte de connexion, plutôt que l'erreur générique du navigateur — le contenu lui-même n'est jamais mis en cache (pas de risque d'afficher une actualité périmée hors-ligne).
+
 ## Déploiement
 
 Checklist opérationnelle (Phase 14). Pas de déploiement réel effectué depuis cet environnement de développement (pas d'accès à un serveur de production/cPanel) — procédure écrite pour être suivie telle quelle par qui a cet accès. Détail technique et justifications : `TECHNICAL_DOCUMENTATION.md` §14.

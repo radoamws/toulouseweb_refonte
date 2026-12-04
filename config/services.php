@@ -153,6 +153,20 @@ return [
     ],
 
     /*
+     * Alertes email de la recherche unifiée (chantier "optimisations" du
+     * 26/11/2026, voir App\Console\Commands\SendSearchAlerts) — MÊME
+     * coupe-circuit que `newsletter.sending_enabled` ci-dessus et pour la
+     * même raison : un nouvel envoi automatique, à ne pas activer sans un
+     * "GO" explicite du client. Tant que ce flag est à false, les alertes
+     * qui auraient dû partir sont simplement sautées (pas de brouillon à
+     * valider ici, contrairement au digest newsletter : il n'y a rien à
+     * "approuver", juste à autoriser l'envoi).
+     */
+    'search_alerts' => [
+        'sending_enabled' => (bool) env('SEARCH_ALERTS_SENDING_ENABLED', false),
+    ],
+
+    /*
      * API Brevo (voir config/mail.php, mailer 'brevo', et
      * App\Console\Commands\Newsletter\SyncBrevoBounces). Même clé que le
      * mailer, exposée ici séparément pour les appels API qui ne passent pas
