@@ -86,15 +86,17 @@
         compte"/"Se connecter" (chantiers du 26/11 et du 17/11/2026) a
         repoussé cette limite : repéré le 04/12/2026 (retour client : "je ne
         vois pas la loupe") que ces deux blocs pouvaient finir poussés hors
-        du cadre visible à 1200px, sans aucun moyen de les atteindre. Plutôt
-        que de re-deviner un espacement pixel par pixel (impossible à
-        vérifier dans cet environnement sans navigateur réel), tout le bloc
-        nav+Publier+loupe+compte est regroupé dans UN SEUL conteneur
-        `overflow-x-auto` : en cas de manque de place, on peut toujours faire
-        défiler cette bande horizontalement pour atteindre la loupe/le
-        compte plutôt que de les perdre complètement hors écran. --}}
-        <div class="hidden min-w-0 flex-1 items-center justify-end gap-1 overflow-x-auto nav:flex [&::-webkit-scrollbar]:hidden" style="scrollbar-width: none;">
-        <nav class="flex shrink-0 items-center gap-0.5" aria-label="Navigation principale">
+        du cadre visible à 1200px. Une première correction regroupait tout
+        le bloc nav+Publier+loupe+compte dans un conteneur `overflow-x-auto`
+        — RETIRÉ le jour même (retour client : "les dropdowns du menu
+        Publier ont sauté") : `overflow-x: auto` sans `overflow-y` explicite
+        calcule ce dernier à `auto` également (règle CSS, pas une
+        bizarrerie Tailwind), ce qui tronquait tout sous-menu en `position:
+        absolute` (Annuaire/Cinéma/Publier/Compte) dépassant la hauteur de
+        ce conteneur — un bug bien pire que celui qu'on cherchait à éviter.
+        Seule la compaction de "Mon compte"/"Se connecter" en icône
+        ci-dessous (qui ne touche à aucun `overflow`) est conservée. --}}
+        <nav class="hidden items-center gap-0.5 nav:flex" aria-label="Navigation principale">
             <div class="relative" @mouseleave="annuaireOpen = false">
                 <button
                     type="button"
@@ -170,7 +172,7 @@
             @endforeach
         </nav>
 
-        <div class="relative shrink-0" @mouseleave="publishOpen = false">
+        <div class="relative hidden shrink-0 nav:block" @mouseleave="publishOpen = false">
             <button
                 type="button"
                 @click="publishOpen = !publishOpen"
@@ -205,7 +207,7 @@
         pour ne pas surcharger une nav déjà dense. --}}
         <a
             href="{{ route('recherche.index') }}"
-            class="inline-flex shrink-0 items-center justify-center rounded-full p-2 text-ink-700 hover:bg-ink-50"
+            class="hidden shrink-0 items-center justify-center rounded-full p-2 text-ink-700 hover:bg-ink-50 nav:inline-flex"
             aria-label="Rechercher sur ToulouseWeb"
         >
             <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -217,7 +219,7 @@
         `editor` dédié (voir config/auth.php), totalement indépendant de
         l'auth admin Filament : un admin qui navigue sur le site public ne
         voit "Se connecter" que s'il n'est PAS connecté sur CE guard précis. --}}
-        <div class="relative shrink-0" @mouseleave="accountOpen = false">
+        <div class="relative hidden shrink-0 nav:block" @mouseleave="accountOpen = false">
             @auth('editor')
                 {{-- Icône seule entre 1200 et 1536px (place limitée en mode
                 menu compact, voir docblock du conteneur englobant
@@ -274,7 +276,6 @@
                     </div>
                 </div>
             @endauth
-        </div>
         </div>
 
         <button
