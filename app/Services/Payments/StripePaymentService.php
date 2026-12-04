@@ -45,7 +45,13 @@ class StripePaymentService
     {
         $session = $this->client()->checkout->sessions->create([
             'mode' => 'payment',
-            'payment_method_types' => ['card'],
+            // `payment_method_types` est remplacé par `allowed_payment_method_types`
+            // depuis la mise à jour Stripe du 30/09/2026 ("endive") — l'ancien
+            // paramètre est désormais rejeté par l'API (découvert le 04/12/2026 en
+            // testant un vrai appel à l'API sandbox avec les clés test du client :
+            // la suite de tests existante mockait entièrement StripePaymentService,
+            // jamais détecté jusqu'ici faute d'appel réel à l'API Stripe).
+            'allowed_payment_method_types' => ['card'],
             'line_items' => [[
                 'price_data' => [
                     'currency' => 'eur',

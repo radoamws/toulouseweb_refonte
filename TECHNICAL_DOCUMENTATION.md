@@ -2526,3 +2526,19 @@ Trois retours après mise en place des §90-93, tous liés à la même entête d
 - **"Menu mobile trop long, entrées du bas inaccessibles"** : le panneau mobile (`<nav x-show="mobileOpen">`) grandissait sans limite avec l'ajout des entrées recherche/favoris/compte, à l'intérieur d'une entête `sticky` (pas `fixed`) — un panneau plus haut que le viewport restant pousse le reste de la page sans garantir que l'utilisateur comprenne qu'il doit scroller la page entière pour atteindre le bas du menu. Le panneau est désormais borné (`max-h-[calc(100vh-4rem)]`, 4rem = hauteur de l'entête) et défilable lui-même (`overflow-y-auto overscroll-contain`) : toutes les entrées restent atteignables par un scroll interne au menu, sans dépendre du scroll de la page.
 
 ⚠️ Correctifs faits à l'aveugle côté rendu réel (pas de navigateur disponible dans cet environnement pour une vérification Playwright comme lors de la mesure initiale à 1200px) — à valider visuellement en conditions réelles (desktop ~1200-1280px, mobile Chrome/Safari) avant de considérer ce retour clos.
+
+## 95. Bug réel découvert en testant le paiement Stripe avec de vraies clés sandbox (04/12/2026)
+
+Le client a fourni ses clés API Stripe en mode Test (`pk_test_.../sk_test_...`) dans le `.env` local pour une vérification complète du chantier §83 avant son activation en production.
+
+**Deux problèmes trouvés, aucun des deux visible via `tests/Feature/ListingPaymentTest.php`** (cette suite mocke entièrement `StripePaymentService`, voir son docblock — elle ne fait donc JAMAIS un vrai appel réseau vers l'API Stripe) :
+
+1. **Noms de variables d'environnement** : le client avait renseigné `STRIPE_PUBLIC_KEY`/`STRIPE_SECRET_KEY`, mais `config/services.php` lit `STRIPE_KEY`/`STRIPE_SECRET` (voir §83) — sans rapport d'erreur visible (les clés Stripe du service restaient simplement `null`), corrigé dans le `.env` local.
+2. **Bug réel, confirmé par un vrai appel à l'API Stripe sandbox** (`StripePaymentService::createCheckoutSessionUrl()` appelé directement en dehors du framework de test, avec une fiche réelle créée puis supprimée) : Stripe a retiré le paramètre `payment_method_types` de la création de Checkout Session (changelog Stripe du 30/09/2026, "endive") — l'API renvoie désormais une erreur `InvalidRequestException` à chaque tentative. **Tout paiement en ligne aurait donc échoué en production dès l'activation de `STRIPE_PAYMENTS_ENABLED=true`**, sans qu'aucun test existant ne puisse le détecter. Remplacé par son successeur direct recommandé par le message d'erreur Stripe : `allowed_payment_method_types`.
+
+**Vérifications réelles effectuées (pas via PHPUnit, aucun navigateur disponible dans cet environnement)** :
+- Appel direct à `StripePaymentService::createCheckoutSessionUrl()` avec les vraies clés test → session Stripe Checkout réellement créée (`cs_test_...`), URL `https://checkout.stripe.com/...` valide retournée, confirmant que les clés et le paramètre corrigé fonctionnent avec la véritable API Stripe.
+- `php artisan serve` lancé localement + requête HTTP signée (HMAC `Stripe-Signature`, même format que Stripe) envoyée à `POST /stripe/webhook` en conditions réelles (pas le client de test Laravel) : signature acceptée, fiche passée à `tier = 'paid'`, `premium_until` prolongé d'1 an, rejouer le même webhook ne prolonge pas une seconde fois (idempotence confirmée en conditions réelles).
+- Suite `ListingPaymentTest` (21 tests) toujours verte après le correctif.
+
+Aucune donnée de test n'a été laissée en base (fiches de test créées puis supprimées par les scripts de vérification eux-mêmes). Reste à vérifier manuellement par le client (hors de portée de cet environnement) : un paiement complet via une vraie carte de test Stripe (ex. `4242 4242 4242 4242`) dans un navigateur réel, pour confirmer visuellement la page Stripe Checkout hébergée et le retour sur `/annuaire/mon-espace/{token}`.
