@@ -8,6 +8,7 @@ use App\Models\Listing;
 use App\Models\Page;
 use App\Rules\GenuineImage;
 use App\Rules\Recaptcha;
+use App\Services\Payments\StripePaymentService;
 use App\Services\Uploads\ImageSanitizer;
 use App\Support\AdminNotifier;
 use Illuminate\Http\Request;
@@ -151,7 +152,7 @@ class ListingController extends Controller
      * et volontairement NON reproduit ici) : seul l'admin (ListingResource)
      * fait passer une fiche à `published`.
      */
-    public function store(Request $request): \Illuminate\Http\RedirectResponse
+    public function store(Request $request, StripePaymentService $stripe): \Illuminate\Http\RedirectResponse
     {
         $validated = $request->validate([
             'category_id' => ['required', 'exists:categories,id'],
@@ -251,8 +252,33 @@ class ListingController extends Controller
         // voir Listing::booted()) pour pouvoir revenir sur sa fiche ensuite
         // — sans email, ou tant que STRIPE_PAYMENTS_ENABLED=false, le
         // parcours reste inchangé (règlement manuel après validation).
+        //
+        // ⚠️ Bug réel trouvé et corrigé (04/12/2026, en testant ce parcours
+        // en conditions réelles avec de vraies clés Stripe sandbox) :
+        // `redirect()->route('annuaire.listings.checkout', ...)` envoyait le
+        // navigateur en GET vers cette route, qui n'accepte QUE du POST (voir
+        // routes/web.php) — un simple 404, jamais Stripe. Le test existant
+        // (`ListingPaymentTest`) ne l'avait jamais détecté : il vérifie
+        // seulement l'en-tête `Location` de la redirection, sans jamais la
+        // suivre réellement. Corrigé en appelant directement la création de
+        // session Stripe ici (même logique/mêmes messages de repli que
+        // ListingPaymentController::checkout()) plutôt que de rediriger vers
+        // une route POST-only en GET.
         if ($listing->tier === 'paid' && config('services.stripe.enabled') && $listing->edit_token) {
-            return redirect()->route('annuaire.listings.checkout', $listing->edit_token);
+            try {
+                $url = $stripe->createCheckoutSessionUrl(
+                    $listing,
+                    route('annuaire.listings.checkout.success', $listing->edit_token),
+                    route('annuaire.listings.checkout.cancel', $listing->edit_token),
+                );
+            } catch (Throwable $e) {
+                Log::channel('single')->warning("Échec de création de session Stripe Checkout (fiche #{$listing->id}): {$e->getMessage()}");
+
+                return redirect()->route('annuaire.editSpace', $listing->edit_token)
+                    ->with('status', "Votre fiche a bien été reçue. Le paiement en ligne est momentanément indisponible, réessayez plus tard ou contactez-nous.");
+            }
+
+            return redirect()->away($url);
         }
 
         return redirect()

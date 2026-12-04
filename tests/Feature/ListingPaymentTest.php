@@ -205,10 +205,27 @@ class ListingPaymentTest extends TestCase
         $response->assertRedirect('https://checkout.stripe.com/fake-renewal-session');
     }
 
+    /**
+     * ⚠️ Régression réelle (04/12/2026, trouvée en testant ce parcours en
+     * conditions réelles) : cette assertion se contentait de comparer
+     * l'en-tête `Location` à l'URL de la route `annuaire.listings.checkout`
+     * SANS jamais la suivre — elle ne pouvait donc pas détecter que cette
+     * route n'accepte QUE du POST, et qu'une redirection navigateur (donc en
+     * GET) y renvoyait un 404 au lieu de Stripe. Désormais, le contrôleur
+     * crée directement la session Stripe (voir ListingController::store())
+     * plutôt que de rediriger vers cette route — on vérifie donc ici la
+     * vraie destination finale (l'URL Stripe), pas un en-tête intermédiaire.
+     */
     public function test_submitting_the_public_form_with_paid_tier_redirects_straight_to_checkout_when_stripe_is_enabled(): void
     {
         config(['services.stripe.enabled' => true]);
         $category = Category::create(['name' => 'Commerces', 'slug' => 'commerces-paiement-immediat', 'level' => 0, 'is_active' => true]);
+
+        $this->mock(StripePaymentService::class, function ($mock) {
+            $mock->shouldReceive('createCheckoutSessionUrl')
+                ->once()
+                ->andReturn('https://checkout.stripe.com/fake-session-immediat');
+        });
 
         $response = $this->post(route('annuaire.store'), [
             'category_id' => $category->id,
@@ -218,8 +235,7 @@ class ListingPaymentTest extends TestCase
             'url_verification' => '',
         ]);
 
-        $listing = Listing::where('title', 'Boulangerie du quartier')->firstOrFail();
-        $response->assertRedirect(route('annuaire.listings.checkout', $listing->edit_token));
+        $response->assertRedirect('https://checkout.stripe.com/fake-session-immediat');
     }
 
     public function test_submitting_the_public_form_with_free_tier_keeps_the_usual_confirmation_message(): void

@@ -2542,3 +2542,15 @@ Le client a fourni ses clés API Stripe en mode Test (`pk_test_.../sk_test_...`)
 - Suite `ListingPaymentTest` (21 tests) toujours verte après le correctif.
 
 Aucune donnée de test n'a été laissée en base (fiches de test créées puis supprimées par les scripts de vérification eux-mêmes). Reste à vérifier manuellement par le client (hors de portée de cet environnement) : un paiement complet via une vraie carte de test Stripe (ex. `4242 4242 4242 4242`) dans un navigateur réel, pour confirmer visuellement la page Stripe Checkout hébergée et le retour sur `/annuaire/mon-espace/{token}`.
+
+## 96. 3e bug réel trouvé en testant le paiement en conditions réelles : 404 au lieu de Stripe (04/12/2026)
+
+**Signalé par le client**, qui testait en production (pas en local) : après soumission du formulaire `/annuaire/deposer` en formule payante, redirection vers `.../paiement` avec un **404** au lieu d'arriver sur Stripe Checkout.
+
+**Cause** : `ListingController::store()` (voir §83, "paiement immédiat") faisait `redirect()->route('annuaire.listings.checkout', $listing->edit_token)` — mais cette route n'accepte QUE `POST` (voir `routes/web.php`). Une redirection HTTP est TOUJOURS suivie en `GET` par le navigateur, quelle que soit la méthode de la requête d'origine : visiter cette route en `GET` renvoie un 404 (confirmé empiriquement en local, `curl` sur cette route en `GET` — pas un 405, Laravel traduit ce cas précis en 404 dans cette configuration). Résultat : **tout dépôt de fiche payante avec paiement immédiat échouait systématiquement** dès que `STRIPE_PAYMENTS_ENABLED=true`, pour 100% des visiteurs, pas seulement certains navigateurs/configurations — contrairement aux deux bugs du §95.
+
+**Non détecté par `ListingPaymentTest`** (`test_submitting_the_public_form_with_paid_tier_redirects_straight_to_checkout_when_stripe_is_enabled`) pour la même raison structurelle que les bugs précédents : le test comparait l'en-tête `Location` de la redirection à l'URL de la route `annuaire.listings.checkout` SANS jamais la suivre réellement — il ne pouvait donc pas voir que visiter cette URL produit un 404.
+
+**Correctif** : `ListingController::store()` appelle désormais directement `StripePaymentService::createCheckoutSessionUrl()` (même logique et mêmes messages de repli que `ListingPaymentController::checkout()`) puis `redirect()->away($url)` — droit vers Stripe, sans passer par une route POST-only en GET. Test mis à jour pour mocker `StripePaymentService` et vérifier la VRAIE destination finale (l'URL Stripe retournée), pas seulement l'en-tête intermédiaire.
+
+Aucune action cliente requise au-delà du déploiement de ce correctif — mais ce 3e bug de suite trouvé uniquement en testant en conditions réelles (jamais par la suite PHPUnit existante, qui mocke `StripePaymentService` presque partout) confirme qu'un passage manuel complet du parcours de paiement en conditions réelles (navigateur réel, carte de test Stripe) reste indispensable avant d'annoncer la fonctionnalité au client final (voir recommandation de fin de §95).
