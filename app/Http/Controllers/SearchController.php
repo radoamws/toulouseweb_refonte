@@ -51,7 +51,7 @@ class SearchController extends Controller
             'email' => ['required', 'email', 'max:255'],
             'query' => ['required', 'string', 'max:255'],
             'website' => ['size:0'],
-            'recaptcha_token' => Recaptcha::rules('search_alert'),
+            'g-recaptcha-response' => Recaptcha::rules('search_alert'),
         ]);
 
         $alert = SearchAlert::firstOrCreate([

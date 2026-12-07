@@ -32,10 +32,10 @@ class ContactController extends Controller
             'subject' => ['nullable', 'string', 'max:255'],
             'message' => ['required', 'string', 'max:5000'],
             'website' => ['size:0'], // honeypot anti-spam
-            'recaptcha_token' => Recaptcha::rules('contact'),
+            'g-recaptcha-response' => Recaptcha::rules('contact'),
         ]);
 
-        $contactMessage = ContactMessage::create(collect($validated)->except(['website', 'recaptcha_token'])->all());
+        $contactMessage = ContactMessage::create(collect($validated)->except(['website', 'g-recaptcha-response'])->all());
 
         // Demande client (12/09/2026, voir TECHNICAL_DOCUMENTATION.md §36) :
         // "toute personne s'inscrivant dans la page contact s'inscrit

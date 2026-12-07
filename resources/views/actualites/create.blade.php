@@ -7,7 +7,7 @@
             Votre proposition sera vérifiée par notre équipe avant publication — comptez généralement moins de 24h.
         </p>
 
-        <form method="POST" action="{{ route('actualites.store') }}" enctype="multipart/form-data" data-recaptcha-action="actualite" class="mt-8 space-y-5">
+        <form method="POST" action="{{ route('actualites.store') }}" enctype="multipart/form-data" class="mt-8 space-y-5">
             @csrf
 
             <x-ui.form-errors />
@@ -111,6 +111,8 @@
                 <p class="mt-1 text-xs text-ink-500">Non publié — sert uniquement à notre équipe pour vous recontacter si besoin.</p>
                 <x-ui.field-error name="submitter_email" />
             </div>
+
+            <x-ui.recaptcha-widget />
 
             <x-ui.button type="submit" variant="primary" size="lg">Envoyer ma proposition</x-ui.button>
         </form>

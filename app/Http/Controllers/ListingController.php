@@ -184,7 +184,7 @@ class ListingController extends Controller
             // ClassifiedController/ContactController pour ne pas entrer en
             // collision avec le vrai champ `website` de Listing.
             'url_verification' => ['size:0'],
-            'recaptcha_token' => Recaptcha::rules('annuaire'),
+            'g-recaptcha-response' => Recaptcha::rules('annuaire'),
         ]);
 
         // Rattachement automatique (demande client, 17/11/2026) — voir
@@ -195,7 +195,7 @@ class ListingController extends Controller
             ?? (! empty($validated['email']) ? Editor::findOrInviteByEmail($validated['email']) : null);
 
         $listing = Listing::create([
-            ...collect($validated)->except(['category_id', 'logo', 'url_verification', 'recaptcha_token'])->all(),
+            ...collect($validated)->except(['category_id', 'logo', 'url_verification', 'g-recaptcha-response'])->all(),
             'status' => 'pending', // jamais autre chose ici, voir docblock de la méthode
             // Espace client (demande client, 16/11/2026 — voir
             // TECHNICAL_DOCUMENTATION.md, étape 3) : distinct de `email`

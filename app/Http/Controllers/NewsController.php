@@ -185,7 +185,7 @@ class NewsController extends Controller
             // (champ réel du formulaire depuis le 29/10/2026) — même pattern
             // que ListingController::store() (`url_verification`).
             'url_verification' => ['size:0'],
-            'recaptcha_token' => Recaptcha::rules('actualite'),
+            'g-recaptcha-response' => Recaptcha::rules('actualite'),
         ]);
 
         // Rattachement automatique (demande client, 17/11/2026) — voir
@@ -195,7 +195,7 @@ class NewsController extends Controller
         // Le slug est généré automatiquement depuis `title` par HasSlug
         // (voir App\Models\News) — pas besoin de le fournir ici.
         $news = News::create([
-            ...collect($validated)->except(['url_verification', 'image', 'recaptcha_token'])->all(),
+            ...collect($validated)->except(['url_verification', 'image', 'g-recaptcha-response'])->all(),
             'status' => 'pending', // jamais autre chose ici, voir docblock de la méthode
             'editor_id' => $editor->id,
             // Distingue des actus scrapées (demande client, 20/11/2026, voir

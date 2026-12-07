@@ -169,20 +169,23 @@
                     <p class="mt-4 rounded-lg bg-green-100 px-4 py-2 text-sm font-medium text-green-800">{{ session('status') }}</p>
                 @endif
 
-                <form method="POST" action="{{ route('newsletter.subscribe') }}" data-recaptcha-action="newsletter" class="mx-auto mt-6 flex max-w-md flex-col gap-3 sm:flex-row">
+                <form method="POST" action="{{ route('newsletter.subscribe') }}" class="mx-auto mt-6 flex max-w-md flex-col gap-3">
                     @csrf
                     <div class="absolute -left-[9999px]" aria-hidden="true">
                         <label for="newsletter-website">Laisser vide</label>
                         <input type="text" name="website" id="newsletter-website" tabindex="-1" autocomplete="off">
                     </div>
-                    <label for="newsletter-email" class="sr-only">Adresse email</label>
-                    <input
-                        type="email" name="email" id="newsletter-email" required placeholder="votre@email.fr"
-                        class="w-full flex-1 rounded-full border border-ink-200 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
-                    >
-                    <button type="submit" class="inline-flex items-center justify-center rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700">
-                        S'inscrire
-                    </button>
+                    <div class="flex flex-col gap-3 sm:flex-row">
+                        <label for="newsletter-email" class="sr-only">Adresse email</label>
+                        <input
+                            type="email" name="email" id="newsletter-email" required placeholder="votre@email.fr"
+                            class="w-full flex-1 rounded-full border border-ink-200 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
+                        >
+                        <button type="submit" class="inline-flex items-center justify-center rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700">
+                            S'inscrire
+                        </button>
+                    </div>
+                    <x-ui.recaptcha-widget />
                 </form>
                 <x-ui.field-error name="email" />
                 <div class="mx-auto mt-3 max-w-md text-left">

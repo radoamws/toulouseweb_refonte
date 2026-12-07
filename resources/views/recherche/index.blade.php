@@ -47,21 +47,24 @@
                     <h2 class="font-heading text-lg font-semibold text-ink-900">Soyez alerté(e) des nouveautés</h2>
                     <p class="mt-1 text-sm text-ink-600">Recevez un email dès qu'un nouveau contenu correspond à « {{ $q }} ».</p>
 
-                    <form method="POST" action="{{ route('recherche.alerte.store') }}" data-recaptcha-action="search_alert" class="mt-4 flex flex-col gap-3 sm:flex-row">
+                    <form method="POST" action="{{ route('recherche.alerte.store') }}" class="mt-4 flex flex-col gap-3">
                         @csrf
                         <input type="hidden" name="query" value="{{ $q }}">
                         <div class="absolute -left-[9999px]" aria-hidden="true">
                             <label for="alerte-website">Laisser vide</label>
                             <input type="text" name="website" id="alerte-website" tabindex="-1" autocomplete="off">
                         </div>
-                        <label for="alerte-email" class="sr-only">Adresse email</label>
-                        <input
-                            type="email" name="email" id="alerte-email" required placeholder="votre@email.fr"
-                            class="w-full flex-1 rounded-full border border-ink-200 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
-                        >
-                        <button type="submit" class="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700">
-                            M'alerter
-                        </button>
+                        <div class="flex flex-col gap-3 sm:flex-row">
+                            <label for="alerte-email" class="sr-only">Adresse email</label>
+                            <input
+                                type="email" name="email" id="alerte-email" required placeholder="votre@email.fr"
+                                class="w-full flex-1 rounded-full border border-ink-200 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
+                            >
+                            <button type="submit" class="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700">
+                                M'alerter
+                            </button>
+                        </div>
+                        <x-ui.recaptcha-widget />
                     </form>
                     <x-ui.field-error name="email" />
                     <div class="mt-3 max-w-md">

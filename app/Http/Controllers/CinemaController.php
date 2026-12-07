@@ -146,7 +146,7 @@ class CinemaController extends Controller
             // Honeypot anti-spam (même convention que les autres formulaires
             // publics, voir ClassifiedController::store()).
             'website' => ['size:0'],
-            'recaptcha_token' => Recaptcha::rules('movie_comment'),
+            'g-recaptcha-response' => Recaptcha::rules('movie_comment'),
         ]);
 
         $comment = $movie->comments()->create([

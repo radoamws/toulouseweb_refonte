@@ -123,7 +123,7 @@ class ClassifiedController extends Controller
             // Honeypot anti-spam (brief §18) : champ invisible, un vrai
             // visiteur ne le remplit jamais.
             'website' => ['size:0'],
-            'recaptcha_token' => Recaptcha::rules('annonce'),
+            'g-recaptcha-response' => Recaptcha::rules('annonce'),
         ]);
 
         // Rattachement automatique (demande client, 17/11/2026) : un
@@ -135,7 +135,7 @@ class ClassifiedController extends Controller
         // Le slug est généré automatiquement depuis `title` par HasSlug
         // (voir App\Models\Classified) — pas besoin de le fournir ici.
         $classified = Classified::create([
-            ...collect($validated)->except(['website', 'photo', 'recaptcha_token'])->all(),
+            ...collect($validated)->except(['website', 'photo', 'g-recaptcha-response'])->all(),
             'status' => 'pending', // jamais autre chose ici, voir docblock de la classe
             // Capturé une fois, distinct de `contact_email` modifiable
             // ensuite par le déposant — voir docblock de la migration

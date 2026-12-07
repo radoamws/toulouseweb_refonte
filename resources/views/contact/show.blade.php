@@ -7,7 +7,7 @@
             Une question, une suggestion, une envie de collaborer ? Écrivez-nous, nous vous répondons rapidement.
         </p>
 
-        <form method="POST" action="{{ route('contact.store') }}" data-recaptcha-action="contact" class="mt-8 space-y-5">
+        <form method="POST" action="{{ route('contact.store') }}" class="mt-8 space-y-5">
             @csrf
 
             <x-ui.form-errors />
@@ -53,6 +53,8 @@
                     class="mt-1 w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none">{{ old('message') }}</textarea>
                 <x-ui.field-error name="message" />
             </div>
+
+            <x-ui.recaptcha-widget />
 
             <x-ui.button type="submit" variant="primary" size="lg">Envoyer le message</x-ui.button>
         </form>

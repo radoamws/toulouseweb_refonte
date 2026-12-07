@@ -55,10 +55,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    {{-- reCAPTCHA v3 (demande client, 19/09/2026) — voir resources/js/recaptcha.js
-    et App\Rules\Recaptcha. Absent si non configuré (dev local sans clé). --}}
+    {{-- reCAPTCHA v2 "case à cocher" (demande client, 19/09/2026, passé de v3
+    à v2 le 07/12/2026) — voir resources/views/components/ui/recaptcha-widget.blade.php
+    et App\Rules\Recaptcha. Chargé une seule fois ici (pas par widget) : Google
+    rend automatiquement chaque <div class="g-recaptcha"> présent sur la page
+    dès que ce script est prêt. Absent si non configuré (dev local sans clé). --}}
     @if (config('services.recaptcha.site_key'))
-        <meta name="recaptcha-site-key" content="{{ config('services.recaptcha.site_key') }}">
+        <script src="https://www.google.com/recaptcha/api.js" async defer></script>
     @endif
 
     {{-- Favicon réel ToulouseWeb (la coccinelle de la marque, voir

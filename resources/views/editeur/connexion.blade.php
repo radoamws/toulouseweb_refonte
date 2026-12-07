@@ -9,7 +9,7 @@
             </div>
         @endif
 
-        <form method="POST" action="{{ route('editeur.connexion.store') }}" data-recaptcha-action="editeur_connexion" class="mt-8 space-y-5">
+        <form method="POST" action="{{ route('editeur.connexion.store') }}" class="mt-8 space-y-5">
             @csrf
 
             <x-ui.form-errors />
@@ -41,6 +41,8 @@
                 </label>
                 <a href="{{ route('editeur.mot-de-passe.oublie') }}" class="text-brand-600 hover:underline">Mot de passe oublié ?</a>
             </div>
+
+            <x-ui.recaptcha-widget />
 
             <x-ui.button type="submit" variant="primary" size="lg">Se connecter</x-ui.button>
         </form>

@@ -9,12 +9,13 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * reCAPTCHA v3 (demande client, 19/09/2026) — protège les formulaires
- * publics contre le spam EN COMPLÉMENT du honeypot déjà en place sur chacun
- * (jamais en remplacement, voir ClassifiedController::store() etc.).
- * v3 est invisible : pas de case à cocher, un jeton généré côté client
- * (resources/js/recaptcha.js) est vérifié ici auprès de l'API Google
- * (`siteverify`), qui renvoie un score de confiance 0 (bot) à 1 (humain).
+ * reCAPTCHA v2 "case à cocher" (demande client, 19/09/2026) — protège les
+ * formulaires publics contre le spam EN COMPLÉMENT du honeypot déjà en place
+ * sur chacun (jamais en remplacement, voir ClassifiedController::store()
+ * etc.). Le widget Google (`<div class="g-recaptcha">`, voir
+ * resources/views/components/ui/recaptcha-widget.blade.php) pose lui-même son
+ * propre champ caché `g-recaptcha-response` une fois la case cochée — cette
+ * règle vérifie ce jeton auprès de l'API Google (`siteverify`).
  *
  * Deux cas volontairement "fail-open" (jamais bloquer un vrai visiteur) :
  *   1. `services.recaptcha.secret_key` vide — reCAPTCHA pas configuré sur cet
@@ -26,26 +27,25 @@ use Throwable;
  *      le throttle restent la protection de base, une panne côté Google ne
  *      doit jamais faire perdre une vraie annonce/un vrai contact.
  *
- * `action` doit correspondre exactement à celui envoyé par
- * `grecaptcha.execute(siteKey, {action})` côté JS (attribut
- * `data-recaptcha-action` sur le `<form>`) — une action différente indique
- * un jeton généré pour un AUTRE formulaire, rejeté.
- *
  * ⚠️ Bug réel trouvé et corrigé (21/09/2026, en vérifiant le fonctionnement
  * en production juste après activation) : par défaut, Laravel n'appelle
  * `validate()` d'une règle QUE si le champ est présent dans la requête (sauf
  * règle "implicite", ex. `required`) — un bot qui soumet le formulaire SANS
- * envoyer `recaptcha_token` du tout (encore plus basique que remplir le
- * honeypot) passait donc intégralement à travers le contrôle. Constaté en
- * direct sur toulouseweb.com/contact juste après le premier déploiement.
- * `ImplicitRule` (l'interface prévue pour ce cas) est liée à l'ancien
- * contrat `Rule` (passes/message), incompatible avec `ValidationRule`
- * (validate/Closure) utilisé ici — la solution retenue est donc `rules()`
- * : ajoute `'required'` (règle native de Laravel, elle-même implicite) AU
- * TABLEAU DE RÈGLES seulement quand reCAPTCHA est configuré, ce qui suffit
- * à faire échouer la validation sur un champ absent — utiliser CETTE
- * méthode dans chaque contrôleur plutôt que `new Recaptcha($action)`
- * directement.
+ * envoyer de jeton du tout (encore plus basique que remplir le honeypot)
+ * passait donc intégralement à travers le contrôle. `ImplicitRule` (l'interface
+ * prévue pour ce cas) est liée à l'ancien contrat `Rule` (passes/message),
+ * incompatible avec `ValidationRule` (validate/Closure) utilisé ici — la
+ * solution retenue est donc `rules()` : ajoute `'required'` (règle native de
+ * Laravel, elle-même implicite) AU TABLEAU DE RÈGLES seulement quand reCAPTCHA
+ * est configuré, ce qui suffit à faire échouer la validation sur un champ
+ * absent — utiliser CETTE méthode dans chaque contrôleur plutôt que
+ * `new Recaptcha($action)` directement.
+ *
+ * Passé de v3 (invisible, score 0-1, action par formulaire) à v2 le
+ * 07/12/2026 (demande client, après échec systématique non diagnostiqué de la
+ * clé v3 en production) : v2 ne renvoie ni score ni action dans la réponse
+ * `siteverify`, seulement `success` — `$action` est conservé uniquement pour
+ * le contexte des logs, plus pour une vérification de correspondance.
  */
 class Recaptcha implements ValidationRule
 {
@@ -102,19 +102,6 @@ class Recaptcha implements ValidationRule
         }
 
         if (! ($response['success'] ?? false)) {
-            $fail('Vérification anti-robot échouée, merci de réessayer.');
-
-            return;
-        }
-
-        if (($response['action'] ?? null) !== $this->action) {
-            $fail('Vérification anti-robot invalide, merci de réessayer.');
-
-            return;
-        }
-
-        $minScore = (float) config('services.recaptcha.min_score', 0.5);
-        if (($response['score'] ?? 0.0) < $minScore) {
             $fail('Vérification anti-robot échouée, merci de réessayer.');
         }
     }

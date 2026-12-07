@@ -57,7 +57,7 @@ class EditorAuthController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'website' => ['size:0'],
-            'recaptcha_token' => Recaptcha::rules('editeur_inscription'),
+            'g-recaptcha-response' => Recaptcha::rules('editeur_inscription'),
         ]);
 
         $editor->update([
@@ -93,7 +93,7 @@ class EditorAuthController extends Controller
             'email' => ['required', 'email', 'max:255'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'website' => ['size:0'],
-            'recaptcha_token' => Recaptcha::rules('editeur_inscription'),
+            'g-recaptcha-response' => Recaptcha::rules('editeur_inscription'),
         ]);
 
         $existing = Editor::where('email', $validated['email'])->first();
@@ -138,7 +138,7 @@ class EditorAuthController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
             'website' => ['size:0'],
-            'recaptcha_token' => Recaptcha::rules('editeur_connexion'),
+            'g-recaptcha-response' => Recaptcha::rules('editeur_connexion'),
         ]);
 
         if (! Auth::guard('editor')->attempt(['email' => $validated['email'], 'password' => $validated['password']], $request->boolean('remember'))) {
@@ -169,7 +169,7 @@ class EditorAuthController extends Controller
         $validated = $request->validate([
             'email' => ['required', 'email'],
             'website' => ['size:0'],
-            'recaptcha_token' => Recaptcha::rules('editeur_mot_de_passe'),
+            'g-recaptcha-response' => Recaptcha::rules('editeur_mot_de_passe'),
         ]);
 
         // Message identique que l'email existe ou non (évite de révéler

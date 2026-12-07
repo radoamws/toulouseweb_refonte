@@ -5,7 +5,7 @@
             Bonjour, choisissez un mot de passe pour accéder à votre espace et gérer vos publications ToulouseWeb ({{ $editor->email }}).
         </p>
 
-        <form method="POST" action="{{ route('editeur.inscription.store', $token) }}" data-recaptcha-action="editeur_inscription" class="mt-8 space-y-5">
+        <form method="POST" action="{{ route('editeur.inscription.store', $token) }}" class="mt-8 space-y-5">
             @csrf
 
             <x-ui.form-errors />
@@ -36,6 +36,8 @@
                 <input type="password" name="password_confirmation" id="password_confirmation" required minlength="8"
                     class="mt-1 w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none">
             </div>
+
+            <x-ui.recaptcha-widget />
 
             <x-ui.button type="submit" variant="primary" size="lg">Créer mon espace</x-ui.button>
         </form>

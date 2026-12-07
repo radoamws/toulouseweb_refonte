@@ -9,7 +9,7 @@
             </div>
         @endif
 
-        <form method="POST" action="{{ route('editeur.mot-de-passe.oublie.store') }}" data-recaptcha-action="editeur_mot_de_passe" class="mt-8 space-y-5">
+        <form method="POST" action="{{ route('editeur.mot-de-passe.oublie.store') }}" class="mt-8 space-y-5">
             @csrf
 
             <x-ui.form-errors />
@@ -26,6 +26,8 @@
                     class="mt-1 w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none">
                 <x-ui.field-error name="email" />
             </div>
+
+            <x-ui.recaptcha-widget />
 
             <x-ui.button type="submit" variant="primary" size="lg">Envoyer le lien</x-ui.button>
         </form>

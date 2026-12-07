@@ -7,7 +7,7 @@
             Votre annonce sera vérifiée par notre équipe avant publication — comptez généralement moins de 24h.
         </p>
 
-        <form method="POST" action="{{ route('annonces.store') }}" enctype="multipart/form-data" data-recaptcha-action="annonce" class="mt-8 space-y-5">
+        <form method="POST" action="{{ route('annonces.store') }}" enctype="multipart/form-data" class="mt-8 space-y-5">
             @csrf
 
             <x-ui.form-errors />
@@ -81,6 +81,8 @@
                 <p class="mt-1 text-xs text-ink-500">JPEG, PNG ou WEBP, 4 Mo maximum.</p>
                 <x-ui.field-error name="photo" />
             </div>
+
+            <x-ui.recaptcha-widget />
 
             <x-ui.button type="submit" variant="primary" size="lg">Envoyer mon annonce</x-ui.button>
         </form>

@@ -8,7 +8,7 @@
             quelle que soit la formule choisie ci-dessous.
         </p>
 
-        <form method="POST" action="{{ route('annuaire.store') }}" enctype="multipart/form-data" data-recaptcha-action="annuaire" class="mt-8 space-y-5"
+        <form method="POST" action="{{ route('annuaire.store') }}" enctype="multipart/form-data" class="mt-8 space-y-5"
             x-data="{ tier: '{{ old('tier', 'free') }}' }">
             @csrf
 
@@ -179,6 +179,8 @@
                     </div>
                 </div>
             </div>
+
+            <x-ui.recaptcha-widget />
 
             <x-ui.button type="submit" variant="primary" size="lg">Envoyer ma fiche</x-ui.button>
         </form>

@@ -163,7 +163,7 @@
         layout via session('status'), voir components/layouts/app.blade.php. --}}
         <div class="mt-8 rounded-2xl border border-ink-100 bg-white p-5 shadow-sm">
             <h3 class="font-heading text-lg font-semibold text-ink-900">Laisser un avis</h3>
-            <form method="POST" action="{{ route('cinema.movie.comment', $movie->slug) }}" data-recaptcha-action="movie_comment" class="mt-4 space-y-4">
+            <form method="POST" action="{{ route('cinema.movie.comment', $movie->slug) }}" class="mt-4 space-y-4">
                 @csrf
 
                 <x-ui.form-errors />
@@ -208,6 +208,8 @@
                         class="mt-1 w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none">{{ old('body') }}</textarea>
                     <x-ui.field-error name="body" />
                 </div>
+
+                <x-ui.recaptcha-widget />
 
                 <x-ui.button type="submit" variant="primary">Envoyer mon avis</x-ui.button>
             </form>

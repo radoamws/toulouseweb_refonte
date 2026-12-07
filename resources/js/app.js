@@ -1,7 +1,6 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
 import './track-click';
-import './recaptcha';
 import './listing-map';
 import './pwa-register';
 

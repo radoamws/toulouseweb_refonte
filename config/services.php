@@ -115,18 +115,22 @@ return [
     ],
 
     /*
-     * reCAPTCHA v3 (demande client, 19/09/2026 : "à mettre en place [...]
-     * pour tous les formulaires dans le front") — voir App\Rules\Recaptcha.
-     * v3 est INVISIBLE (pas de case à cocher, score 0-1 en fond), en
-     * complément du honeypot déjà présent sur chaque formulaire, pas en
-     * remplacement. `secret_key` vide (pas encore configuré en prod, ou
-     * environnement de test/CI) = vérification désactivée SANS bloquer les
-     * visiteurs (fail-open), voir docblock de la classe.
+     * reCAPTCHA v2 "case à cocher" (demande client, 19/09/2026 : "à mettre en
+     * place [...] pour tous les formulaires dans le front") — voir
+     * App\Rules\Recaptcha. En complément du honeypot déjà présent sur chaque
+     * formulaire, pas en remplacement. Passé de v3 (invisible, score 0-1) à
+     * v2 le 07/12/2026 : la clé v3 en production échouait systématiquement
+     * côté navigateur (jeton jamais obtenu, cause exacte non confirmable sans
+     * accès navigateur réel) ; une case à cocher classique est plus simple à
+     * diagnostiquer pour un visiteur ou le client (widget visible qui échoue
+     * clairement plutôt qu'un échec silencieux en arrière-plan). `secret_key`
+     * vide (pas encore configuré en prod, ou environnement de test/CI) =
+     * vérification désactivée SANS bloquer les visiteurs (fail-open), voir
+     * docblock de la classe.
      */
     'recaptcha' => [
         'site_key' => env('RECAPTCHA_SITE_KEY'),
         'secret_key' => env('RECAPTCHA_SECRET_KEY'),
-        'min_score' => (float) env('RECAPTCHA_MIN_SCORE', 0.5),
     ],
 
     /*
