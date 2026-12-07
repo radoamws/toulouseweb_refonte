@@ -45,13 +45,27 @@ class StripePaymentService
     {
         $session = $this->client()->checkout->sessions->create([
             'mode' => 'payment',
-            // `payment_method_types` est remplacé par `allowed_payment_method_types`
-            // depuis la mise à jour Stripe du 30/09/2026 ("endive") — l'ancien
-            // paramètre est désormais rejeté par l'API (découvert le 04/12/2026 en
-            // testant un vrai appel à l'API sandbox avec les clés test du client :
-            // la suite de tests existante mockait entièrement StripePaymentService,
-            // jamais détecté jusqu'ici faute d'appel réel à l'API Stripe).
-            'allowed_payment_method_types' => ['card'],
+            // Ni `payment_method_types` (retiré par l'API le 30/09/2026, "endive")
+            // ni son remplaçant `allowed_payment_method_types` ne sont utilisables
+            // ici : ce dernier est rejeté avec "cannot be used with Managed
+            // Payments" sur le compte Stripe LIVE du client (Managed Payments
+            // activé par défaut sur les comptes récents, absent du compte
+            // sandbox utilisé lors du test précédent — découvert le 07/12/2026 en
+            // testant un vrai appel à l'API LIVE en production, invisible en
+            // sandbox). Ne pas spécifier de méthode de paiement du tout : Stripe
+            // détermine automatiquement les méthodes actives sur le compte.
+            //
+            // `managed_payments.enabled = false` : Managed Payments (actif par
+            // défaut sur ce compte LIVE) exige aussi un `tax_code` par produit
+            // sinon rejette la session ("Product tax code is required for
+            // Managed Payments") — également découvert le 07/12/2026 en testant
+            // un vrai appel LIVE. Cette fiche n'est pas un produit catalogué
+            // fiscalement, juste un forfait annuel à prix fixe : désactiver
+            // Managed Payments pour CETTE session évite d'avoir à classer un
+            // code fiscal, sans rien changer au comportement du paiement
+            // lui-même (méthodes de paiement toujours déterminées
+            // automatiquement par le compte).
+            'managed_payments' => ['enabled' => false],
             'line_items' => [[
                 'price_data' => [
                     'currency' => 'eur',
