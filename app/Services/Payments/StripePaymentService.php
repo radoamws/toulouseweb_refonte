@@ -3,6 +3,7 @@
 namespace App\Services\Payments;
 
 use App\Models\Listing;
+use App\Models\PaymentAttempt;
 use Illuminate\Support\Facades\Log;
 use Stripe\Checkout\Session;
 use Stripe\Event;
@@ -128,12 +129,13 @@ class StripePaymentService
 
         if (! $listing) {
             Log::channel('single')->warning("Webhook Stripe : fiche annuaire introuvable (id={$listingId}), paiement reçu mais non appliqué.");
+            PaymentAttempt::logFor(null, null, PaymentAttempt::STATUS_WEBHOOK_REJECTED, $sessionId, "Fiche annuaire introuvable (id={$listingId})");
 
             return;
         }
 
         if ($sessionId && $listing->stripe_last_processed_session_id === $sessionId) {
-            return; // Webhook déjà traité pour cette session précise — idempotent.
+            return; // Webhook déjà traité pour cette session précise — idempotent, déjà journalisé lors du premier passage.
         }
 
         $extendFrom = ($listing->premium_until && $listing->premium_until->isFuture())
@@ -146,6 +148,8 @@ class StripePaymentService
         $listing->renewal_reminder_sent_at = null;
         $listing->stripe_last_processed_session_id = $sessionId;
         $listing->save();
+
+        PaymentAttempt::logFor($listing, null, PaymentAttempt::STATUS_SUCCEEDED, $sessionId);
     }
 
     /** Extrait le `listing_id` des métadonnées d'une session Checkout complétée, ou `null` si absent/invalide. */

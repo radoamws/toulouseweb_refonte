@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Listing;
+use App\Models\PaymentAttempt;
 use App\Services\Payments\StripePaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Log;
@@ -53,10 +54,13 @@ class ListingPaymentController extends Controller
             );
         } catch (Throwable $e) {
             Log::channel('single')->warning("Échec de création de session Stripe Checkout (fiche #{$listing->id}): {$e->getMessage()}");
+            PaymentAttempt::logFor($listing, PaymentAttempt::ORIGIN_EDIT_SPACE, PaymentAttempt::STATUS_BLOCKED, note: $e->getMessage());
 
             return redirect()->route('annuaire.editSpace', $token)
                 ->with('status', "Le paiement en ligne est momentanément indisponible, réessayez plus tard ou contactez-nous.");
         }
+
+        PaymentAttempt::logFor($listing, PaymentAttempt::ORIGIN_EDIT_SPACE, PaymentAttempt::STATUS_INITIATED, $listing->stripe_checkout_session_id);
 
         return redirect()->away($url);
     }
@@ -76,7 +80,9 @@ class ListingPaymentController extends Controller
 
     public function cancel(string $token): RedirectResponse
     {
-        Listing::where('edit_token', $token)->firstOrFail();
+        $listing = Listing::where('edit_token', $token)->firstOrFail();
+
+        PaymentAttempt::logFor($listing, null, PaymentAttempt::STATUS_CANCELLED, $listing->stripe_checkout_session_id);
 
         return redirect()->route('annuaire.editSpace', $token)
             ->with('status', 'Paiement annulé — votre fiche reste inchangée, vous pouvez réessayer à tout moment.');

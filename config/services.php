@@ -115,6 +115,20 @@ return [
     ],
 
     /*
+     * Destinataire du récapitulatif quotidien des tentatives de paiement
+     * Stripe (demande client, 08/12/2026 : "je voudrais un log si le
+     * paiement avait été bloqué ou pas") — voir App\Models\PaymentAttempt et
+     * App\Console\Commands\SendPaymentAttemptsDigest. VOLONTAIREMENT séparé
+     * de `admin_notifications` ci-dessus : contenu technique (session
+     * Stripe, erreurs API, webhook) réservé au développeur, jamais à
+     * Erick. Vide = aucun envoi (no-op silencieux, même convention que
+     * ADMIN_NOTIFICATION_EMAILS).
+     */
+    'payment_attempts_digest' => [
+        'email' => env('PAYMENT_ATTEMPTS_DIGEST_EMAIL'),
+    ],
+
+    /*
      * reCAPTCHA v2 "case à cocher" (demande client, 19/09/2026 : "à mettre en
      * place [...] pour tous les formulaires dans le front") — voir
      * App\Rules\Recaptcha. En complément du honeypot déjà présent sur chaque

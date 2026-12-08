@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\Listing;
+use App\Models\PaymentAttempt;
 use App\Services\Payments\StripePaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -188,6 +189,68 @@ class ListingPaymentTest extends TestCase
         $response->assertRedirect('https://checkout.stripe.com/fake-session');
     }
 
+    /** Demande client, 08/12/2026 : historique des tentatives de paiement, voir App\Models\PaymentAttempt. */
+    public function test_checkout_logs_an_initiated_payment_attempt_when_stripe_succeeds(): void
+    {
+        config(['services.stripe.enabled' => true]);
+        $listing = $this->makeListing();
+
+        $this->mock(StripePaymentService::class, function ($mock) use ($listing) {
+            $mock->shouldReceive('createCheckoutSessionUrl')
+                ->once()
+                ->andReturnUsing(function (Listing $l) {
+                    $l->stripe_checkout_session_id = 'cs_test_initiated';
+                    $l->save();
+
+                    return 'https://checkout.stripe.com/fake-session';
+                });
+        });
+
+        $this->post(route('annuaire.listings.checkout', $listing->edit_token));
+
+        $this->assertDatabaseHas('payment_attempts', [
+            'listing_id' => $listing->id,
+            'origin' => PaymentAttempt::ORIGIN_EDIT_SPACE,
+            'status' => PaymentAttempt::STATUS_INITIATED,
+            'stripe_checkout_session_id' => 'cs_test_initiated',
+        ]);
+    }
+
+    /** Un échec Stripe à la création de session doit rester visible dans l'historique ("paiement bloqué"). */
+    public function test_checkout_logs_a_blocked_payment_attempt_when_stripe_fails(): void
+    {
+        config(['services.stripe.enabled' => true]);
+        $listing = $this->makeListing();
+
+        $this->mock(StripePaymentService::class, function ($mock) {
+            $mock->shouldReceive('createCheckoutSessionUrl')
+                ->once()
+                ->andThrow(new \RuntimeException('Compte Stripe non configuré'));
+        });
+
+        $this->post(route('annuaire.listings.checkout', $listing->edit_token));
+
+        $this->assertDatabaseHas('payment_attempts', [
+            'listing_id' => $listing->id,
+            'origin' => PaymentAttempt::ORIGIN_EDIT_SPACE,
+            'status' => PaymentAttempt::STATUS_BLOCKED,
+            'note' => 'Compte Stripe non configuré',
+        ]);
+    }
+
+    public function test_cancel_logs_a_cancelled_payment_attempt(): void
+    {
+        $listing = $this->makeListing(['stripe_checkout_session_id' => 'cs_test_cancel']);
+
+        $this->get(route('annuaire.listings.checkout.cancel', $listing->edit_token));
+
+        $this->assertDatabaseHas('payment_attempts', [
+            'listing_id' => $listing->id,
+            'status' => PaymentAttempt::STATUS_CANCELLED,
+            'stripe_checkout_session_id' => 'cs_test_cancel',
+        ]);
+    }
+
     /** Rectification client, 25/11/2026 : l'abonnement étant annuel, payer alors que la fiche est déjà payante est un renouvellement anticipé légitime — jamais refusé. */
     public function test_checkout_is_still_allowed_for_an_already_paid_listing_to_let_it_renew_early(): void
     {
@@ -224,7 +287,12 @@ class ListingPaymentTest extends TestCase
         $this->mock(StripePaymentService::class, function ($mock) {
             $mock->shouldReceive('createCheckoutSessionUrl')
                 ->once()
-                ->andReturn('https://checkout.stripe.com/fake-session-immediat');
+                ->andReturnUsing(function (Listing $l) {
+                    $l->stripe_checkout_session_id = 'cs_test_submission';
+                    $l->save();
+
+                    return 'https://checkout.stripe.com/fake-session-immediat';
+                });
         });
 
         $response = $this->post(route('annuaire.store'), [
@@ -236,6 +304,11 @@ class ListingPaymentTest extends TestCase
         ]);
 
         $response->assertRedirect('https://checkout.stripe.com/fake-session-immediat');
+        $this->assertDatabaseHas('payment_attempts', [
+            'origin' => PaymentAttempt::ORIGIN_SUBMISSION,
+            'status' => PaymentAttempt::STATUS_INITIATED,
+            'stripe_checkout_session_id' => 'cs_test_submission',
+        ]);
     }
 
     public function test_submitting_the_public_form_with_free_tier_keeps_the_usual_confirmation_message(): void
@@ -265,6 +338,9 @@ class ListingPaymentTest extends TestCase
         $response = $this->postJson('/stripe/webhook', [], ['Stripe-Signature' => 'invalid']);
 
         $response->assertStatus(400);
+        $this->assertDatabaseHas('payment_attempts', [
+            'status' => PaymentAttempt::STATUS_WEBHOOK_REJECTED,
+        ]);
     }
 
     public function test_webhook_marks_the_listing_as_paid_on_checkout_session_completed(): void
@@ -295,6 +371,25 @@ class ListingPaymentTest extends TestCase
 
         $this->assertSame('paid', $listing->tier);
         $this->assertTrue($listing->premium_until->diffInDays(now()->addYear()) < 1);
+        $this->assertDatabaseHas('payment_attempts', [
+            'listing_id' => $listing->id,
+            'status' => PaymentAttempt::STATUS_SUCCEEDED,
+            'stripe_checkout_session_id' => 'cs_session_1',
+        ]);
+    }
+
+    /** Fiche introuvable (webhook arrivé pour un id qui n'existe plus) : paiement reçu mais bloqué, doit rester visible dans l'historique. */
+    public function test_mark_listing_as_paid_logs_a_rejected_attempt_when_the_listing_is_missing(): void
+    {
+        $service = app(StripePaymentService::class);
+
+        $service->markListingAsPaid(999999, 'cs_session_orphan');
+
+        $this->assertDatabaseHas('payment_attempts', [
+            'listing_id' => null,
+            'status' => PaymentAttempt::STATUS_WEBHOOK_REJECTED,
+            'stripe_checkout_session_id' => 'cs_session_orphan',
+        ]);
     }
 
     /** Un même évènement webhook Stripe peut être renvoyé plusieurs fois pour la même session — rejouer ne doit PAS prolonger `premium_until` une deuxième fois. */
@@ -313,6 +408,7 @@ class ListingPaymentTest extends TestCase
 
         $this->assertSame($firstPaidAt->toDateTimeString(), $listing->paid_at->toDateTimeString());
         $this->assertSame($firstPremiumUntil->toDateTimeString(), $listing->premium_until->toDateTimeString());
+        $this->assertSame(1, PaymentAttempt::where('stripe_checkout_session_id', 'cs_session_1')->count());
     }
 
     /** Un renouvellement l'année suivante (session Stripe DIFFÉRENTE) doit prolonger `premium_until` d'une année de plus à partir de l'échéance actuelle, pas la remplacer. */

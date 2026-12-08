@@ -66,3 +66,9 @@ Schedule::command('transport:import-tisseo-schedule')->weeklyOn(3, '03:00');
 // garde `status` cohérent côté admin, voir docblock de MarkExpiredContent
 // (le filtrage public par date, lui, ne dépend pas de cette commande).
 Schedule::command('content:mark-expired')->dailyAt('04:30');
+
+// Récapitulatif quotidien des tentatives de paiement Stripe, réservé au
+// développeur (demande client, 08/12/2026) — voir
+// App\Console\Commands\SendPaymentAttemptsDigest. Cette ligne ne sert
+// qu'en local, voir App\Console\Commands\RunWebCron pour la production.
+Schedule::command('payments:send-attempts-digest')->daily();

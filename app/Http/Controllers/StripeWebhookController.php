@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PaymentAttempt;
 use App\Services\Payments\StripePaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -32,6 +33,7 @@ class StripeWebhookController extends Controller
             );
         } catch (Throwable $e) {
             Log::channel('single')->warning("Webhook Stripe : signature invalide ({$e->getMessage()}).");
+            PaymentAttempt::logFor(null, null, PaymentAttempt::STATUS_WEBHOOK_REJECTED, note: "Signature invalide : {$e->getMessage()}");
 
             return response('', 400);
         }

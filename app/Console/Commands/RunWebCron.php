@@ -74,6 +74,11 @@ class RunWebCron extends Command
         // App\Console\Commands\RemindListingTrialExpiring).
         $this->call('listings:remind-trial-expiring');
 
+        // Récapitulatif quotidien des tentatives de paiement Stripe,
+        // réservé au développeur (demande client, 08/12/2026, voir
+        // App\Console\Commands\SendPaymentAttemptsDigest).
+        $this->call('payments:send-attempts-digest');
+
         // Hebdomadaire (brief §15) : `Schedule::weekly()` ne peut plus matcher
         // un timing précis sans cron par minute (voir docblock ci-dessus) —
         // on ne lance cet audit que le jour où le WebCron quotidien tombe un

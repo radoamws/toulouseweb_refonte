@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Editor;
 use App\Models\Listing;
 use App\Models\Page;
+use App\Models\PaymentAttempt;
 use App\Rules\GenuineImage;
 use App\Rules\Recaptcha;
 use App\Services\Payments\StripePaymentService;
@@ -273,10 +274,13 @@ class ListingController extends Controller
                 );
             } catch (Throwable $e) {
                 Log::channel('single')->warning("Échec de création de session Stripe Checkout (fiche #{$listing->id}): {$e->getMessage()}");
+                PaymentAttempt::logFor($listing, PaymentAttempt::ORIGIN_SUBMISSION, PaymentAttempt::STATUS_BLOCKED, note: $e->getMessage());
 
                 return redirect()->route('annuaire.editSpace', $listing->edit_token)
                     ->with('status', "Votre fiche a bien été reçue. Le paiement en ligne est momentanément indisponible, réessayez plus tard ou contactez-nous.");
             }
+
+            PaymentAttempt::logFor($listing, PaymentAttempt::ORIGIN_SUBMISSION, PaymentAttempt::STATUS_INITIATED, $listing->stripe_checkout_session_id);
 
             return redirect()->away($url);
         }
