@@ -7,6 +7,7 @@ use App\Models\Editor;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\Page;
+use App\Models\PublishAttempt;
 use App\Rules\GenuineImage;
 use App\Rules\Recaptcha;
 use App\Services\Uploads\ImageSanitizer;
@@ -14,8 +15,10 @@ use App\Support\AdminNotifier;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
@@ -225,8 +228,10 @@ class EventController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        $this->recordPageView($request, 'evenement_create');
+
         $categories = EventCategory::orderBy('order')->orderBy('name')->get();
 
         return view('agenda.create', ['categories' => $categories, 'seo' => []]);
@@ -251,32 +256,38 @@ class EventController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'event_category_id' => ['required', 'exists:event_categories,id'],
-            'title' => ['required', 'string', 'max:255'],
-            'venue_name' => ['required', 'string', 'max:255'],
-            'venue_address' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:5000'],
-            'price' => ['nullable', 'string', 'max:255'],
-            'booking_url' => ['nullable', 'url', 'max:255'],
-            // Ajouté le 12/11/2026 (demande client) — jusque-là le seul des 4
-            // formulaires de dépôt public à ne collecter aucun email, ce qui
-            // empêchait à la fois "Proposé par" dans la notification admin
-            // (voir plus bas) ET l'abonnement newsletter automatique à la
-            // validation (voir App\Observers\SubmitterSubscriptionObserver).
-            'submitter_email' => ['required', 'email', 'max:255'],
-            'start_date' => ['required', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
-            // Upload d'image sécurisé (demande client, voir App\Rules\GenuineImage
-            // et App\Services\Uploads\ImageSanitizer) : `image`/`mimes:...`
-            // inspectent déjà le contenu réel (pas que l'extension déclarée),
-            // GenuineImage ajoute un contrôle explicite supplémentaire.
-            'image' => ['nullable', 'file', 'image', 'mimes:jpeg,png,webp', 'max:4096', new GenuineImage()],
-            // Honeypot anti-spam (brief §18) : champ invisible, un vrai
-            // visiteur ne le remplit jamais.
-            'website' => ['size:0'],
-            'g-recaptcha-response' => Recaptcha::rules('agenda'),
-        ]);
+        try {
+            $validated = $request->validate([
+                'event_category_id' => ['required', 'exists:event_categories,id'],
+                'title' => ['required', 'string', 'max:255'],
+                'venue_name' => ['required', 'string', 'max:255'],
+                'venue_address' => ['nullable', 'string', 'max:255'],
+                'description' => ['nullable', 'string', 'max:5000'],
+                'price' => ['nullable', 'string', 'max:255'],
+                'booking_url' => ['nullable', 'url', 'max:255'],
+                // Ajouté le 12/11/2026 (demande client) — jusque-là le seul des 4
+                // formulaires de dépôt public à ne collecter aucun email, ce qui
+                // empêchait à la fois "Proposé par" dans la notification admin
+                // (voir plus bas) ET l'abonnement newsletter automatique à la
+                // validation (voir App\Observers\SubmitterSubscriptionObserver).
+                'submitter_email' => ['required', 'email', 'max:255'],
+                'start_date' => ['required', 'date'],
+                'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+                // Upload d'image sécurisé (demande client, voir App\Rules\GenuineImage
+                // et App\Services\Uploads\ImageSanitizer) : `image`/`mimes:...`
+                // inspectent déjà le contenu réel (pas que l'extension déclarée),
+                // GenuineImage ajoute un contrôle explicite supplémentaire.
+                'image' => ['nullable', 'file', 'image', 'mimes:jpeg,png,webp', 'max:4096', new GenuineImage()],
+                // Honeypot anti-spam (brief §18) : champ invisible, un vrai
+                // visiteur ne le remplit jamais.
+                'website' => ['size:0'],
+                'g-recaptcha-response' => Recaptcha::rules('agenda'),
+            ]);
+        } catch (ValidationException $e) {
+            PublishAttempt::logFor(PublishAttempt::TYPE_EVENT, PublishAttempt::STATUS_FAILED, $request->input('submitter_email'), implode(' | ', Arr::flatten($e->errors())));
+
+            throw $e;
+        }
 
         $area = Area::firstOrCreate(
             ['name' => trim($validated['venue_name'])],
@@ -301,6 +312,8 @@ class EventController extends Controller
             'editor_id' => $editor->id,
         ]);
         $event->categories()->attach($validated['event_category_id']);
+
+        PublishAttempt::logFor(PublishAttempt::TYPE_EVENT, PublishAttempt::STATUS_SUCCEEDED, $event->submitter_email);
 
         if ($request->hasFile('image')) {
             // Même remarque que ClassifiedController::store() : ne doit

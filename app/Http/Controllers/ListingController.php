@@ -7,14 +7,17 @@ use App\Models\Editor;
 use App\Models\Listing;
 use App\Models\Page;
 use App\Models\PaymentAttempt;
+use App\Models\PublishAttempt;
 use App\Rules\GenuineImage;
 use App\Rules\Recaptcha;
 use App\Services\Payments\StripePaymentService;
 use App\Services\Uploads\ImageSanitizer;
 use App\Support\AdminNotifier;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
@@ -135,8 +138,10 @@ class ListingController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        $this->recordPageView($request, 'etablissement_create');
+
         $categories = Category::where('is_active', true)->orderBy('level')->orderBy('order')->orderBy('name')->get();
 
         return view('annuaire.create', ['categories' => $categories, 'seo' => []]);
@@ -155,38 +160,49 @@ class ListingController extends Controller
      */
     public function store(Request $request, StripePaymentService $stripe): \Illuminate\Http\RedirectResponse
     {
-        $validated = $request->validate([
-            'category_id' => ['required', 'exists:categories,id'],
-            'tier' => ['required', 'in:free,paid'],
-            'title' => ['required', 'string', 'max:255'],
-            'address' => ['nullable', 'string', 'max:255'],
-            'city' => ['nullable', 'string', 'max:255'],
-            'postal_code' => ['nullable', 'string', 'max:10'],
-            'phone' => ['nullable', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:255'],
-            // Champs de la fiche "complète" (tier payant uniquement côté
-            // vue, voir annuaire/create.blade.php) — toujours validés ici
-            // même si non affichés pour une demande gratuite : un visiteur
-            // qui les enverrait quand même (tier=free) n'a pas de raison
-            // d'être bloqué, ils seront simplement enregistrés.
-            'short_description' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:5000'],
-            'website' => ['nullable', 'url', 'max:255'],
-            'reservation_url' => ['nullable', 'url', 'max:255'],
-            // Upload d'image sécurisé (demande client, 25/09/2026 : logo de
-            // l'établissement pour la fiche payante) — même garde-fou que
-            // ClassifiedController::store() (voir App\Rules\GenuineImage et
-            // App\Services\Uploads\ImageSanitizer) : `image`/`mimes:...`
-            // inspectent déjà le contenu réel (pas que l'extension déclarée),
-            // GenuineImage ajoute un contrôle explicite supplémentaire.
-            'logo' => ['nullable', 'file', 'image', 'mimes:jpeg,png,webp', 'max:4096', new GenuineImage()],
-            // Honeypot anti-spam (brief §18) : champ invisible, un vrai
-            // visiteur ne le remplit jamais. Nommé différemment de
-            // ClassifiedController/ContactController pour ne pas entrer en
-            // collision avec le vrai champ `website` de Listing.
-            'url_verification' => ['size:0'],
-            'g-recaptcha-response' => Recaptcha::rules('annuaire'),
-        ]);
+        try {
+            $validated = $request->validate([
+                'category_id' => ['required', 'exists:categories,id'],
+                'tier' => ['required', 'in:free,paid'],
+                'title' => ['required', 'string', 'max:255'],
+                'address' => ['nullable', 'string', 'max:255'],
+                'city' => ['nullable', 'string', 'max:255'],
+                'postal_code' => ['nullable', 'string', 'max:10'],
+                'phone' => ['nullable', 'string', 'max:255'],
+                'email' => ['nullable', 'email', 'max:255'],
+                // Champs de la fiche "complète" (tier payant uniquement côté
+                // vue, voir annuaire/create.blade.php) — toujours validés ici
+                // même si non affichés pour une demande gratuite : un visiteur
+                // qui les enverrait quand même (tier=free) n'a pas de raison
+                // d'être bloqué, ils seront simplement enregistrés.
+                'short_description' => ['nullable', 'string', 'max:255'],
+                'description' => ['nullable', 'string', 'max:5000'],
+                'website' => ['nullable', 'url', 'max:255'],
+                'reservation_url' => ['nullable', 'url', 'max:255'],
+                // Upload d'image sécurisé (demande client, 25/09/2026 : logo de
+                // l'établissement pour la fiche payante) — même garde-fou que
+                // ClassifiedController::store() (voir App\Rules\GenuineImage et
+                // App\Services\Uploads\ImageSanitizer) : `image`/`mimes:...`
+                // inspectent déjà le contenu réel (pas que l'extension déclarée),
+                // GenuineImage ajoute un contrôle explicite supplémentaire.
+                'logo' => ['nullable', 'file', 'image', 'mimes:jpeg,png,webp', 'max:4096', new GenuineImage()],
+                // Honeypot anti-spam (brief §18) : champ invisible, un vrai
+                // visiteur ne le remplit jamais. Nommé différemment de
+                // ClassifiedController/ContactController pour ne pas entrer en
+                // collision avec le vrai champ `website` de Listing.
+                'url_verification' => ['size:0'],
+                'g-recaptcha-response' => Recaptcha::rules('annuaire'),
+            ]);
+        } catch (ValidationException $e) {
+            // `tier` (gratuit/payant) est capturé même en échec — utile au
+            // digest (demande client, 10/12/2026) pour distinguer un abandon
+            // sur le choix payant d'un simple souci de remplissage du
+            // formulaire.
+            $tier = $request->input('tier') ? "tier={$request->input('tier')} | " : '';
+            PublishAttempt::logFor(PublishAttempt::TYPE_LISTING, PublishAttempt::STATUS_FAILED, $request->input('email'), $tier.implode(' | ', Arr::flatten($e->errors())));
+
+            throw $e;
+        }
 
         // Rattachement automatique (demande client, 17/11/2026) — voir
         // ClassifiedController::store(). `email` restant facultatif ici
@@ -207,6 +223,8 @@ class ListingController extends Controller
             'editor_id' => $editor?->id,
         ]);
         $listing->categories()->attach($validated['category_id']);
+
+        PublishAttempt::logFor(PublishAttempt::TYPE_LISTING, PublishAttempt::STATUS_SUCCEEDED, $listing->submitter_email, "tier={$listing->tier}");
 
         if ($request->hasFile('logo')) {
             // Le logo ne doit jamais faire échouer la soumission elle-même

@@ -6,14 +6,17 @@ use App\Models\Classified;
 use App\Models\ClassifiedCategory;
 use App\Models\Editor;
 use App\Models\Page;
+use App\Models\PublishAttempt;
 use App\Rules\GenuineImage;
 use App\Rules\Recaptcha;
 use App\Services\Uploads\ImageSanitizer;
 use App\Support\AdminNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
@@ -98,8 +101,10 @@ class ClassifiedController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        $this->recordPageView($request, 'annonce_create');
+
         $categories = ClassifiedCategory::where('is_active', true)->orderBy('name')->get();
 
         return view('annonces.create', ['categories' => $categories, 'seo' => []]);
@@ -107,24 +112,30 @@ class ClassifiedController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'category_id' => ['required', 'exists:classified_categories,id'],
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string', 'max:5000'],
-            'price' => ['nullable', 'numeric', 'min:0'],
-            'location' => ['nullable', 'string', 'max:255'],
-            'contact_phone' => ['nullable', 'string', 'max:255'],
-            'contact_email' => ['required', 'email', 'max:255'],
-            // Upload d'image sécurisé (demande client, voir App\Rules\GenuineImage
-            // et App\Services\Uploads\ImageSanitizer) : `image`/`mimes:...`
-            // inspectent déjà le contenu réel (pas que l'extension déclarée),
-            // GenuineImage ajoute un contrôle explicite supplémentaire.
-            'photo' => ['nullable', 'file', 'image', 'mimes:jpeg,png,webp', 'max:4096', new GenuineImage()],
-            // Honeypot anti-spam (brief §18) : champ invisible, un vrai
-            // visiteur ne le remplit jamais.
-            'website' => ['size:0'],
-            'g-recaptcha-response' => Recaptcha::rules('annonce'),
-        ]);
+        try {
+            $validated = $request->validate([
+                'category_id' => ['required', 'exists:classified_categories,id'],
+                'title' => ['required', 'string', 'max:255'],
+                'description' => ['required', 'string', 'max:5000'],
+                'price' => ['nullable', 'numeric', 'min:0'],
+                'location' => ['nullable', 'string', 'max:255'],
+                'contact_phone' => ['nullable', 'string', 'max:255'],
+                'contact_email' => ['required', 'email', 'max:255'],
+                // Upload d'image sécurisé (demande client, voir App\Rules\GenuineImage
+                // et App\Services\Uploads\ImageSanitizer) : `image`/`mimes:...`
+                // inspectent déjà le contenu réel (pas que l'extension déclarée),
+                // GenuineImage ajoute un contrôle explicite supplémentaire.
+                'photo' => ['nullable', 'file', 'image', 'mimes:jpeg,png,webp', 'max:4096', new GenuineImage()],
+                // Honeypot anti-spam (brief §18) : champ invisible, un vrai
+                // visiteur ne le remplit jamais.
+                'website' => ['size:0'],
+                'g-recaptcha-response' => Recaptcha::rules('annonce'),
+            ]);
+        } catch (ValidationException $e) {
+            PublishAttempt::logFor(PublishAttempt::TYPE_CLASSIFIED, PublishAttempt::STATUS_FAILED, $request->input('contact_email'), implode(' | ', Arr::flatten($e->errors())));
+
+            throw $e;
+        }
 
         // Rattachement automatique (demande client, 17/11/2026) : un
         // dépôt anonyme obtient/retrouve son compte éditeur par email (pour
@@ -143,6 +154,8 @@ class ClassifiedController extends Controller
             'submitter_email' => $validated['contact_email'],
             'editor_id' => $editor->id,
         ]);
+
+        PublishAttempt::logFor(PublishAttempt::TYPE_CLASSIFIED, PublishAttempt::STATUS_SUCCEEDED, $classified->contact_email);
 
         if ($request->hasFile('photo')) {
             // La photo ne doit jamais faire échouer la soumission elle-même

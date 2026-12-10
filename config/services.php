@@ -129,6 +129,19 @@ return [
     ],
 
     /*
+     * Destinataire du récapitulatif quotidien des 4 formulaires publics de
+     * dépôt (demande client, 10/12/2026 : comprendre si les visiteurs
+     * reculent devant le formulaire) — voir App\Models\PublishAttempt et
+     * App\Console\Commands\SendPublishAttemptsDigest. Réservé au
+     * développeur (même choix que `payment_attempts_digest` ci-dessus) :
+     * données encore brutes, non interprétées pour l'équipe commerciale.
+     * Vide = aucun envoi.
+     */
+    'publish_attempts_digest' => [
+        'email' => env('PUBLISH_ATTEMPTS_DIGEST_EMAIL'),
+    ],
+
+    /*
      * reCAPTCHA v2 "case à cocher" (demande client, 19/09/2026 : "à mettre en
      * place [...] pour tous les formulaires dans le front") — voir
      * App\Rules\Recaptcha. En complément du honeypot déjà présent sur chaque

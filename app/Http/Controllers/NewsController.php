@@ -6,15 +6,18 @@ use App\Models\Editor;
 use App\Models\News;
 use App\Models\NewsCategory;
 use App\Models\Page;
+use App\Models\PublishAttempt;
 use App\Rules\GenuineImage;
 use App\Rules\Recaptcha;
 use App\Services\Uploads\ImageSanitizer;
 use App\Support\AdminNotifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
@@ -142,8 +145,10 @@ class NewsController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        $this->recordPageView($request, 'actualite_create');
+
         $categories = NewsCategory::orderBy('name')->get();
 
         return view('actualites.create', ['categories' => $categories, 'seo' => []]);
@@ -158,35 +163,41 @@ class NewsController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'category_id' => ['required', 'exists:news_categories,id'],
-            'title' => ['required', 'string', 'max:255'],
-            'excerpt' => ['nullable', 'string', 'max:255'],
-            'body' => ['required', 'string', 'max:5000'],
-            'submitter_email' => ['required', 'email', 'max:255'],
-            // Fenêtre de validité de l'événement décrit (demande client,
-            // 29/10/2026 : date de début/fin obligatoires sur le formulaire
-            // public, le reste des "informations pratiques" restant
-            // facultatif) — voir App\Models\News pour la distinction avec
-            // `published_at` et le piège DATE vs DATETIME déjà documenté là-bas.
-            'start_date' => ['required', 'date'],
-            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
-            'schedule' => ['nullable', 'string', 'max:255'],
-            'address' => ['nullable', 'string', 'max:255'],
-            'price' => ['nullable', 'string', 'max:255'],
-            'website' => ['nullable', 'url', 'max:255'],
-            // Upload d'image sécurisé (demande client, 01/10/2026) — même
-            // garde-fou que les autres dépôts publics (voir
-            // EventController::store() : App\Rules\GenuineImage inspecte le
-            // contenu réel du fichier, pas seulement l'extension déclarée).
-            'image' => ['nullable', 'file', 'image', 'mimes:jpeg,png,webp', 'max:4096', new GenuineImage()],
-            // Honeypot anti-spam (brief §18) : champ invisible, un vrai
-            // visiteur ne le remplit jamais. Nommé différemment de `website`
-            // (champ réel du formulaire depuis le 29/10/2026) — même pattern
-            // que ListingController::store() (`url_verification`).
-            'url_verification' => ['size:0'],
-            'g-recaptcha-response' => Recaptcha::rules('actualite'),
-        ]);
+        try {
+            $validated = $request->validate([
+                'category_id' => ['required', 'exists:news_categories,id'],
+                'title' => ['required', 'string', 'max:255'],
+                'excerpt' => ['nullable', 'string', 'max:255'],
+                'body' => ['required', 'string', 'max:5000'],
+                'submitter_email' => ['required', 'email', 'max:255'],
+                // Fenêtre de validité de l'événement décrit (demande client,
+                // 29/10/2026 : date de début/fin obligatoires sur le formulaire
+                // public, le reste des "informations pratiques" restant
+                // facultatif) — voir App\Models\News pour la distinction avec
+                // `published_at` et le piège DATE vs DATETIME déjà documenté là-bas.
+                'start_date' => ['required', 'date'],
+                'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+                'schedule' => ['nullable', 'string', 'max:255'],
+                'address' => ['nullable', 'string', 'max:255'],
+                'price' => ['nullable', 'string', 'max:255'],
+                'website' => ['nullable', 'url', 'max:255'],
+                // Upload d'image sécurisé (demande client, 01/10/2026) — même
+                // garde-fou que les autres dépôts publics (voir
+                // EventController::store() : App\Rules\GenuineImage inspecte le
+                // contenu réel du fichier, pas seulement l'extension déclarée).
+                'image' => ['nullable', 'file', 'image', 'mimes:jpeg,png,webp', 'max:4096', new GenuineImage()],
+                // Honeypot anti-spam (brief §18) : champ invisible, un vrai
+                // visiteur ne le remplit jamais. Nommé différemment de `website`
+                // (champ réel du formulaire depuis le 29/10/2026) — même pattern
+                // que ListingController::store() (`url_verification`).
+                'url_verification' => ['size:0'],
+                'g-recaptcha-response' => Recaptcha::rules('actualite'),
+            ]);
+        } catch (ValidationException $e) {
+            PublishAttempt::logFor(PublishAttempt::TYPE_NEWS, PublishAttempt::STATUS_FAILED, $request->input('submitter_email'), implode(' | ', Arr::flatten($e->errors())));
+
+            throw $e;
+        }
 
         // Rattachement automatique (demande client, 17/11/2026) — voir
         // ClassifiedController::store().
@@ -203,6 +214,8 @@ class NewsController extends Controller
             // priorisées sur la home.
             'source' => 'user_submitted',
         ]);
+
+        PublishAttempt::logFor(PublishAttempt::TYPE_NEWS, PublishAttempt::STATUS_SUCCEEDED, $news->submitter_email);
 
         if ($request->hasFile('image')) {
             // Ne doit jamais faire échouer la soumission elle-même (même

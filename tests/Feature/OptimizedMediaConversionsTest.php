@@ -80,6 +80,44 @@ class OptimizedMediaConversionsTest extends TestCase
         $this->assertStringEndsWith('.webp', $classified->getFirstMediaUrl('photos', 'display'));
     }
 
+    /**
+     * Demande client (10/12/2026) : "l'image n'est pas parlante avec 2
+     * personnes avec les têtes coupées" — `card` ne recadre plus (`Fit::Crop`)
+     * mais incruste l'image entière, centrée, sur un canevas 640×480 fixe
+     * (`Fit::FillMax`), le reste comblé en `#CC0000` (même principe
+     * qu'aeromorning.com). Vérifié ici sur une photo portrait (plus haute que
+     * large) : le canevas reste PLEIN FORMAT 640×480 (pas juste la largeur
+     * réduite de l'image insérée) et un pixel du bord (toujours dans la bande
+     * ajoutée pour une image portrait, jamais recouvert par la photo
+     * elle-même) est bien rouge.
+     */
+    public function test_a_portrait_logo_keeps_its_full_card_canvas_letterboxed_in_brand_red(): void
+    {
+        $category = Category::create(['name' => 'Spectacles', 'slug' => 'spectacles-conversions']);
+        $listing = Listing::create([
+            'title' => 'Salle avec photo portrait', 'slug' => 'salle-photo-portrait', 'tier' => 'paid',
+            'status' => 'published', 'premium_until' => now()->addYear(),
+        ]);
+        $listing->categories()->attach($category);
+        $listing->addMedia(UploadedFile::fake()->image('portrait.jpg', 400, 800))->toMediaCollection('logo');
+
+        $media = $listing->getFirstMedia('logo');
+        [$width, $height] = getimagesize($media->getPath('card'));
+
+        $this->assertSame(640, $width);
+        $this->assertSame(480, $height);
+
+        // Tolérance de quelques niveaux : compression webp avec perte
+        // (quality 80), le rouge #CC0000 d'origine n'est jamais restitué au
+        // pixel près.
+        $image = imagecreatefromwebp($media->getPath('card'));
+        $cornerColor = imagecolorat($image, 0, 0);
+        $rgb = imagecolorsforindex($image, $cornerColor);
+        $this->assertEqualsWithDelta(0xCC, $rgb['red'], 5);
+        $this->assertEqualsWithDelta(0x00, $rgb['green'], 5);
+        $this->assertEqualsWithDelta(0x00, $rgb['blue'], 5);
+    }
+
     public function test_the_listing_show_page_renders_the_card_conversion_for_its_gallery_thumbnails(): void
     {
         $category = Category::create(['name' => 'Restaurants', 'slug' => 'restaurants-conversions']);

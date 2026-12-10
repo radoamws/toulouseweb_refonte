@@ -166,7 +166,7 @@
                                 ])
                             >
                                 <div class="aspect-[4/3] w-full overflow-hidden bg-ink-100">
-                                    <x-ui.event-thumbnail :event="$event" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                                    <x-ui.event-thumbnail :event="$event" class="transition duration-300 group-hover:scale-105" />
                                 </div>
                                 <div class="flex flex-1 flex-col gap-2 p-4">
                                     @if ($eventCategory)

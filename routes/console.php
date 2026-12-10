@@ -72,3 +72,9 @@ Schedule::command('content:mark-expired')->dailyAt('04:30');
 // App\Console\Commands\SendPaymentAttemptsDigest. Cette ligne ne sert
 // qu'en local, voir App\Console\Commands\RunWebCron pour la production.
 Schedule::command('payments:send-attempts-digest')->daily();
+
+// Récapitulatif quotidien des 4 formulaires publics de dépôt, réservé au
+// développeur (demande client, 10/12/2026) — voir
+// App\Console\Commands\SendPublishAttemptsDigest. Cette ligne ne sert
+// qu'en local, voir App\Console\Commands\RunWebCron pour la production.
+Schedule::command('publish:send-attempts-digest')->daily();

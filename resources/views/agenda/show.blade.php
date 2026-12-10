@@ -67,7 +67,7 @@
         ]" />
 
         <div class="mb-6 aspect-video w-full overflow-hidden rounded-2xl">
-            <x-ui.event-thumbnail :event="$event" class="h-full w-full object-cover" />
+            <x-ui.event-thumbnail :event="$event" />
         </div>
 
         <div class="flex flex-wrap gap-2">

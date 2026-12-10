@@ -79,6 +79,11 @@ class RunWebCron extends Command
         // App\Console\Commands\SendPaymentAttemptsDigest).
         $this->call('payments:send-attempts-digest');
 
+        // Récapitulatif quotidien des 4 formulaires publics de dépôt,
+        // réservé au développeur (demande client, 10/12/2026, voir
+        // App\Console\Commands\SendPublishAttemptsDigest).
+        $this->call('publish:send-attempts-digest');
+
         // Hebdomadaire (brief §15) : `Schedule::weekly()` ne peut plus matcher
         // un timing précis sans cron par minute (voir docblock ci-dessus) —
         // on ne lance cet audit que le jour où le WebCron quotidien tombe un
