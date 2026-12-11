@@ -8,6 +8,7 @@ use App\Models\NewsletterSubscriber;
 use App\Services\Newsletter\NewsletterSender;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -50,12 +51,40 @@ class NewsletterResource extends Resource
                     ->helperText('Court texte affiché par les clients mail à côté de l\'objet (non visible dans le corps de l\'email).')
                     ->maxLength(255)
                     ->columnSpanFull(),
+                Forms\Components\Radio::make('content_mode')
+                    ->label('Mode de rédaction du contenu')
+                    ->options([
+                        'visual' => 'Éditeur visuel',
+                        'html' => 'Code HTML',
+                    ])
+                    ->helperText('Éditeur visuel : pour composer un texte simple à la main. Code HTML : pour coller un contenu déjà préparé en HTML (boutons, mise en page précise) — collé dans l\'éditeur visuel, un tel code s\'affiche en clair au lieu d\'être interprété (bug réel rencontré le 11/12/2026, voir TECHNICAL_DOCUMENTATION.md §103).')
+                    // Non persisté en base (`content_mode` n'existe pas sur le
+                    // modèle Newsletter) : sert uniquement à choisir, à
+                    // l'affichage du formulaire, lequel des 2 champs
+                    // `body_html` ci-dessous est actif. Défaut 'html' en
+                    // modification (le contenu existant est TOUJOURS du HTML
+                    // valide, jamais déformé par l'éditeur visuel à l'ouverture)
+                    // mais 'visual' en création (cas le plus courant : une
+                    // campagne simple tapée à la main).
+                    ->dehydrated(false)
+                    ->default(fn (?Newsletter $record) => $record ? 'html' : 'visual')
+                    ->inline()
+                    ->live()
+                    ->columnSpanFull(),
+                Forms\Components\RichEditor::make('body_html')
+                    ->label('Contenu')
+                    ->visible(fn (Get $get) => $get('content_mode') !== 'html')
+                    ->dehydrated(fn (Get $get) => $get('content_mode') !== 'html')
+                    ->required(fn (Get $get) => $get('content_mode') !== 'html')
+                    ->columnSpanFull(),
                 Forms\Components\Textarea::make('body_html')
                     ->label('Contenu (code HTML)')
-                    ->helperText('Collez directement le code HTML du contenu (paragraphes, liens, boutons...) — PAS un éditeur visuel : tout ce qui est collé ici est utilisé tel quel dans l\'email. Bug réel corrigé le 11/12/2026 : l\'ancien éditeur visuel (RichEditor) échappait les balises collées (elles s\'affichaient en clair dans l\'email reçu, voir TECHNICAL_DOCUMENTATION.md) — un simple champ texte évite ce problème car aucune transformation n\'est appliquée au contenu collé.')
-                    ->required()
+                    ->helperText('Collez directement le code HTML du contenu (paragraphes, liens, boutons...) : tout ce qui est collé ici est utilisé tel quel dans l\'email, sans aucune transformation.')
                     ->rows(20)
                     ->extraInputAttributes(['style' => 'font-family: ui-monospace, monospace; font-size: 0.8rem;'])
+                    ->visible(fn (Get $get) => $get('content_mode') === 'html')
+                    ->dehydrated(fn (Get $get) => $get('content_mode') === 'html')
+                    ->required(fn (Get $get) => $get('content_mode') === 'html')
                     ->columnSpanFull(),
                 Forms\Components\Placeholder::make('trigger_info')
                     ->label('Origine')

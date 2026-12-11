@@ -2670,6 +2670,19 @@ En préparant une campagne de relance Noël (objet/texte d'aperçu/contenu HTML 
 
 **Cause** : `NewsletterResource::form()` utilisait `Forms\Components\RichEditor::make('body_html')` — un éditeur VISUEL (WYSIWYG, basé sur TipTap). Coller du code HTML dans un tel éditeur l'insère comme simple texte affiché (il n'y a rien à "interpréter", l'éditeur ne voit que des caractères `<`/`>` à afficher) ; à l'enregistrement, ces caractères sont échappés en entités (`&lt;p&gt;`...) pour qu'ils continuent de s'afficher tels quels n'importe où ensuite — exactement le bug observé. Filament 3.3 (version installée) n'a pas de bouton "voir la source HTML" sur `RichEditor`, et aucun package d'éditeur de code n'est installé.
 
-**Correctif** : remplacé `RichEditor` par un simple `Forms\Components\Textarea` (20 lignes, police monospace) pour `body_html`. Aucune transformation n'est appliquée au texte collé dans un `Textarea` — le code HTML est sauvegardé tel quel, exactement comme il est déjà utilisé côté envoi (`{!! $newsletter->body_html !!}`, voir `resources/views/emails/newsletter.blade.php`). Compromis assumé : perte de l'édition visuelle pour les campagnes rédigées au clavier par un non-technicien — mais en pratique, le contenu HTML de ce champ est soit généré automatiquement par le code (digests/brouillons auto, jamais via ce formulaire), soit rédigé avec l'aide du développeur (comme cette newsletter Noël) : un champ texte brut colle mieux à cet usage réel qu'un WYSIWYG qui dénature tout collage de HTML préparé à l'avance.
+**Correctif (v1)** : remplacé `RichEditor` par un simple `Forms\Components\Textarea` pour `body_html` — mais le client utilise aussi l'éditeur visuel pour des campagnes composées directement à la main, sans HTML préparé à l'avance ("des fois les newsletters vont être faites directement avec l'éditeur non plain texte").
 
-**Pour cette campagne précise** : le brouillon existant en prod doit être rouvert et son contenu recollé une fois ce correctif déployé (le texte déjà collé dans l'ancien RichEditor reste échappé en base, il faut le remplacer, pas juste changer le champ).
+**Correctif (v2, définitif)** : les 2 éditeurs cohabitent, choisis par un `Forms\Components\Radio::make('content_mode')` ("Éditeur visuel" / "Code HTML") AU-DESSUS du champ. Ce radio n'existe pas sur le modèle (`->dehydrated(false)`) — il ne fait que décider, à l'affichage, lequel des 2 champs `body_html` (un `RichEditor`, un `Textarea`, le MÊME nom de champ dans les 2 cas) est visible ET actif :
+```php
+Forms\Components\RichEditor::make('body_html')
+    ->visible(fn (Get $get) => $get('content_mode') !== 'html')
+    ->dehydrated(fn (Get $get) => $get('content_mode') !== 'html')
+    ->required(fn (Get $get) => $get('content_mode') !== 'html'),
+Forms\Components\Textarea::make('body_html')
+    ->visible(fn (Get $get) => $get('content_mode') === 'html')
+    ->dehydrated(fn (Get $get) => $get('content_mode') === 'html')
+    ->required(fn (Get $get) => $get('content_mode') === 'html'),
+```
+Seul le champ actif est "dehydraté" (envoyé à la sauvegarde) — sans ça, le champ masqué écraserait silencieusement la valeur de l'autre à chaque enregistrement. Défaut du mode : `'html'` en MODIFICATION d'une campagne existante (le contenu en base est toujours du HTML valide, jamais à risque d'être déformé en ouvrant le formulaire) ; `'visual'` en CRÉATION (cas le plus courant : une campagne simple tapée à la main). Au besoin, rien n'empêche de rebasculer manuellement sur "Éditeur visuel" pour une campagne déjà en HTML — mais TipTap (le moteur de `RichEditor`) ne préserve pas forcément les attributs `style` personnalisés (ex. les boutons rouges de la newsletter Noël) : rebasculer puis ré-enregistrer sans avoir touché au contenu risquerait de les perdre. Rester en "Code HTML" pour retoucher un contenu HTML préparé à l'avance.
+
+**Pour la campagne Noël précise** : le brouillon existant en prod doit être rouvert (il s'ouvrira en mode "Code HTML" par défaut) et son contenu recollé — le texte déjà collé dans l'ancien RichEditor reste échappé en base, il faut le remplacer, pas juste changer de mode.
