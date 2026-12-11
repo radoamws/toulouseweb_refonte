@@ -50,9 +50,12 @@ class NewsletterResource extends Resource
                     ->helperText('Court texte affiché par les clients mail à côté de l\'objet (non visible dans le corps de l\'email).')
                     ->maxLength(255)
                     ->columnSpanFull(),
-                Forms\Components\RichEditor::make('body_html')
-                    ->label('Contenu')
+                Forms\Components\Textarea::make('body_html')
+                    ->label('Contenu (code HTML)')
+                    ->helperText('Collez directement le code HTML du contenu (paragraphes, liens, boutons...) — PAS un éditeur visuel : tout ce qui est collé ici est utilisé tel quel dans l\'email. Bug réel corrigé le 11/12/2026 : l\'ancien éditeur visuel (RichEditor) échappait les balises collées (elles s\'affichaient en clair dans l\'email reçu, voir TECHNICAL_DOCUMENTATION.md) — un simple champ texte évite ce problème car aucune transformation n\'est appliquée au contenu collé.')
                     ->required()
+                    ->rows(20)
+                    ->extraInputAttributes(['style' => 'font-family: ui-monospace, monospace; font-size: 0.8rem;'])
                     ->columnSpanFull(),
                 Forms\Components\Placeholder::make('trigger_info')
                     ->label('Origine')

@@ -2663,3 +2663,13 @@ Suite à l'analyse demandée le 11/12/2026 ("qu'est-ce qu'il faut améliorer en 
 - **Image OG sociale (1200×630)** : déjà repéré et documenté comme manquant au §24 (repli actuel sur le favicon 180×180) — reste À FOURNIR par le client (vrai visuel bannière), aucune génération possible sans asset graphique réel.
 
 **Vérifié** : suite complète (`php artisan test`) + `npm run build` (classes Tailwind dynamiques confirmées présentes dans le CSS compilé).
+
+## 103. Bug réel trouvé en préparant la newsletter Noël : le champ "Contenu" échappait tout code HTML collé (11/12/2026)
+
+En préparant une campagne de relance Noël (objet/texte d'aperçu/contenu HTML rédigés pour le client, avec 3 boutons d'appel à l'action vers les formulaires de dépôt publics), le client a collé le code HTML fourni dans le champ "Contenu" du formulaire Newsletter de l'admin et testé l'envoi : les balises (`<p>`, `<a href="...">`...) s'affichaient en clair dans l'email reçu au lieu d'être interprétées (capture d'écran à l'appui).
+
+**Cause** : `NewsletterResource::form()` utilisait `Forms\Components\RichEditor::make('body_html')` — un éditeur VISUEL (WYSIWYG, basé sur TipTap). Coller du code HTML dans un tel éditeur l'insère comme simple texte affiché (il n'y a rien à "interpréter", l'éditeur ne voit que des caractères `<`/`>` à afficher) ; à l'enregistrement, ces caractères sont échappés en entités (`&lt;p&gt;`...) pour qu'ils continuent de s'afficher tels quels n'importe où ensuite — exactement le bug observé. Filament 3.3 (version installée) n'a pas de bouton "voir la source HTML" sur `RichEditor`, et aucun package d'éditeur de code n'est installé.
+
+**Correctif** : remplacé `RichEditor` par un simple `Forms\Components\Textarea` (20 lignes, police monospace) pour `body_html`. Aucune transformation n'est appliquée au texte collé dans un `Textarea` — le code HTML est sauvegardé tel quel, exactement comme il est déjà utilisé côté envoi (`{!! $newsletter->body_html !!}`, voir `resources/views/emails/newsletter.blade.php`). Compromis assumé : perte de l'édition visuelle pour les campagnes rédigées au clavier par un non-technicien — mais en pratique, le contenu HTML de ce champ est soit généré automatiquement par le code (digests/brouillons auto, jamais via ce formulaire), soit rédigé avec l'aide du développeur (comme cette newsletter Noël) : un champ texte brut colle mieux à cet usage réel qu'un WYSIWYG qui dénature tout collage de HTML préparé à l'avance.
+
+**Pour cette campagne précise** : le brouillon existant en prod doit être rouvert et son contenu recollé une fois ce correctif déployé (le texte déjà collé dans l'ancien RichEditor reste échappé en base, il faut le remplacer, pas juste changer le champ).
