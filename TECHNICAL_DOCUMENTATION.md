@@ -2686,3 +2686,21 @@ Forms\Components\Textarea::make('body_html')
 Seul le champ actif est "dehydraté" (envoyé à la sauvegarde) — sans ça, le champ masqué écraserait silencieusement la valeur de l'autre à chaque enregistrement. Défaut du mode : `'html'` en MODIFICATION d'une campagne existante (le contenu en base est toujours du HTML valide, jamais à risque d'être déformé en ouvrant le formulaire) ; `'visual'` en CRÉATION (cas le plus courant : une campagne simple tapée à la main). Au besoin, rien n'empêche de rebasculer manuellement sur "Éditeur visuel" pour une campagne déjà en HTML — mais TipTap (le moteur de `RichEditor`) ne préserve pas forcément les attributs `style` personnalisés (ex. les boutons rouges de la newsletter Noël) : rebasculer puis ré-enregistrer sans avoir touché au contenu risquerait de les perdre. Rester en "Code HTML" pour retoucher un contenu HTML préparé à l'avance.
 
 **Pour la campagne Noël précise** : le brouillon existant en prod doit être rouvert (il s'ouvrira en mode "Code HTML" par défaut) et son contenu recollé — le texte déjà collé dans l'ancien RichEditor reste échappé en base, il faut le remplacer, pas juste changer de mode.
+
+## 104. Fiches annuaire "en attente de validation" à tort payantes + doublons legacy jamais nettoyés (11/12/2026)
+
+Signalé par le client (capture d'écran de l'admin, filtre "En attente de validation") : de nombreux doublons visibles (ex. "JP AUTOS, Epaviste" × 4, "en trois clics" × 3) et toutes marquées "Payante" alors qu'aucun paiement n'a été effectué.
+
+**Diagnostic** (vérifié directement en base via SSH avant tout correctif) :
+- 87 fiches `pending` au total, TOUTES créées dans la même fenêtre de 3 secondes le 06/09/2026 — c'est la migration historique `MigrateListings` (`t_article` legacy -> `listings`, voir TECHNICAL_DOCUMENTATION.md §10), pas une action récente.
+- 84 des 87 avaient `tier = 'paid'`, mais **zéro** ligne dans `payment_attempts` pour la moindre d'entre elles. Cause : `MigrateListings::handle()` copiait `t_article.payant` (un CHOIX de formule fait au dépôt sur l'ancien site, jamais une confirmation de paiement) directement vers `tier = 'paid'`, quel que soit le statut — y compris pour des fiches `pending` (statut 2 = jamais validées, ni sur l'ancien site ni sur celui-ci).
+- 68 des 87 fiches `pending` sont des doublons (24 groupes de même titre+téléphone, 2 à 4 exemplaires). Vérifié que ce n'est PAS un bug de `MigrateListings` (idempotent par `legacy_id`, un `updateOrCreate` ne peut pas dupliquer) : chaque doublon a un `legacy_id` DISTINCT — la table legacy `t_article` contenait déjà ces doublons avant même la migration (jamais nettoyés côté ancien site, cohérent avec leur statut `pending` jamais validé là-bas non plus).
+
+**Correctif** :
+- `app/Console/Commands/Migration/MigrateListings.php` : `tier = 'paid'` n'est plus déduit de `payant` que pour les fiches `published`/`archived` (déjà vécues comme réellement en ligne à un moment, confiance historique conservée) — jamais pour `pending`/`draft`. Corrige la cause pour tout futur ré-import legacy.
+- Migration de correction `2026_12_11_100000_fix_and_dedupe_pending_listings` (même esprit que `2026_12_02_100000_backfill_premium_until_for_legacy_paid_listings`, `DB::table()` plutôt qu'Eloquent pour ne pas déclencher les hooks de `Listing::booted()`) :
+  1. Toute fiche `pending` + `tier = 'paid'` repasse `free` (`paid_at`/`premium_until` remis à `null`).
+  2. Dédoublonnage par (titre, téléphone) parmi les fiches `pending` : conserve la plus complète du groupe (description/adresse/email/site renseignés), à défaut la plus ancienne (`legacy_id` le plus petit) ; les autres sont supprimées en SOFT DELETE (`deleted_at`, restaurable depuis l'admin). Naturellement idempotente (rejouer ne retrouve plus de doublons ni de `pending`+`paid`).
+- `down()` volontairement vide (même raisonnement que §83/la migration de référence citée ci-dessus) : impossible de distinguer après coup une fiche corrigée ici d'une fiche légitimement redevenue payante ou recréée depuis.
+
+**Vérifié** : `tests/Feature/PendingListingsCleanupTest.php` (6 tests : correction du tier à tort payant, fiches `published` non affectées, dédoublonnage en gardant la plus complète, égalité départagée par `legacy_id`, fiche sans doublon non affectée, ré-exécution sans effet de bord) — tous passent, + suite complète.

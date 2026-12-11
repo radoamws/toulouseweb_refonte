@@ -60,6 +60,19 @@ class MigrateListings extends Command
                     $existing = Listing::withTrashed()->where('legacy_id', $row->id)->first();
                     $slug = $existing?->slug ?? LegacyCleaner::preserveSlug($row->slug ?: $row->slug_old, $title, 'listings', $existing?->id);
 
+                    $status = self::STATUS_MAP[(int) $row->statut] ?? 'draft';
+
+                    // Bug réel trouvé le 11/12/2026 (TECHNICAL_DOCUMENTATION.md
+                    // §104) : `t_article.payant` legacy ne reflète qu'un CHOIX
+                    // fait au dépôt (formule souhaitée), jamais un paiement
+                    // réellement reçu — le confondre avec `tier = 'paid'' pour
+                    // une fiche `pending` (jamais validée, ni ici ni sur
+                    // l'ancien site) affichait "payant" sans la moindre trace
+                    // de paiement. Seules les fiches `published`/`archived`
+                    // (déjà vécues comme réellement en ligne à un moment)
+                    // gardent la confiance historique sur ce champ.
+                    $tier = ((int) $row->payant === 1 && $status !== 'pending') ? 'paid' : 'free';
+
                     // Recherche géographique (brief §5) : la base legacy n'a
                     // jamais stocké de lat/lng structurées, seulement `adresse`
                     // en texte libre — extraction best-effort du code postal
@@ -74,8 +87,8 @@ class MigrateListings extends Command
                         [
                             'title' => $title,
                             'slug' => $slug,
-                            'tier' => (int) $row->payant === 1 ? 'paid' : 'free',
-                            'status' => self::STATUS_MAP[(int) $row->statut] ?? 'draft',
+                            'tier' => $tier,
+                            'status' => $status,
                             'short_description' => LegacyCleaner::text($row->sous_titre),
                             'description' => LegacyCleaner::text($row->description) ?? LegacyCleaner::text($row->descr_gratuit),
                             'address' => LegacyCleaner::text($row->adresse),
