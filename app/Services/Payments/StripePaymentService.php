@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Models\Listing;
 use App\Models\PaymentAttempt;
+use App\Support\SubmitterNotifier;
 use Illuminate\Support\Facades\Log;
 use Stripe\Checkout\Session;
 use Stripe\Event;
@@ -150,6 +151,25 @@ class StripePaymentService
         $listing->save();
 
         PaymentAttempt::logFor($listing, null, PaymentAttempt::STATUS_SUCCEEDED, $sessionId);
+
+        // Confirmation visiteur (audit UX/confiance paiement, 11/12/2026) : Stripe
+        // envoie déjà son propre reçu de paiement, mais rien ne confirmait
+        // jusqu'ici, depuis ToulouseWeb lui-même, que l'effet métier (fiche
+        // passée en payant, nouvelle date d'expiration) a bien été appliqué.
+        $email = $listing->submitter_email ?: $listing->email;
+        if ($email) {
+            SubmitterNotifier::send(
+                $email,
+                'Paiement confirmé — votre fiche annuaire est à jour',
+                [
+                    'Fiche' => $listing->title,
+                    'Montant réglé' => number_format(config('services.stripe.listing_price_cents') / 100, 2, ',', ' ').' €',
+                    'Options actives jusqu\'au' => $listing->premium_until->translatedFormat('d F Y'),
+                ],
+                route('annuaire.editSpace', $listing->edit_token),
+                'Gérer ma fiche',
+            );
+        }
     }
 
     /** Extrait le `listing_id` des métadonnées d'une session Checkout complétée, ou `null` si absent/invalide. */

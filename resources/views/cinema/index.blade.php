@@ -96,6 +96,7 @@
                             :image="$movie->poster_url"
                             :title="$movie->title"
                             :track="'movie:'.$movie->id.':cinema_most_commented'"
+                            aspect="2/3"
                         >
                             <x-ui.star-rating :rating="$movie->published_comments_avg_rating" :count="$movie->published_comments_count" />
                         </x-ui.card>
@@ -110,13 +111,13 @@
             <h3 class="mt-10 font-heading text-base font-semibold text-ink-900">Tous les films à l'affiche</h3>
             <div class="mt-3 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-6">
                 @foreach ($movies as $movie)
-                    <a href="/cinema/films/{{ $movie->slug }}" data-track="movie:{{ $movie->id }}:cinema_listing"
-                       class="group block overflow-hidden rounded-xl border border-ink-100 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-                        <div class="aspect-[2/3] w-full overflow-hidden bg-ink-100">
-                            <x-ui.entity-image :src="$movie->poster_url" :alt="$movie->title" class="transition group-hover:scale-105" />
-                        </div>
-                        <p class="p-2 text-sm font-medium text-ink-800 group-hover:text-brand-700">{{ $movie->title }}</p>
-                    </a>
+                    <x-ui.card
+                        :href="'/cinema/films/'.$movie->slug"
+                        :image="$movie->poster_url"
+                        :title="$movie->title"
+                        :track="'movie:'.$movie->id.':cinema_listing'"
+                        aspect="2/3"
+                    />
                 @endforeach
             </div>
 

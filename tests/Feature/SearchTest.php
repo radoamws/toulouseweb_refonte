@@ -58,6 +58,26 @@ class SearchTest extends TestCase
             ->assertDontSee('Brocante expirée');
     }
 
+    /** Filtre par type (audit UX, 11/12/2026) — voir UnifiedSearchService::search(). */
+    public function test_search_can_be_filtered_to_a_single_type(): void
+    {
+        News::create(['title' => 'Brocante actu', 'slug' => 'brocante-actu-filtre', 'body' => 'x', 'status' => 'published']);
+        Listing::create(['title' => 'Brocante fiche', 'slug' => 'brocante-fiche-filtre', 'tier' => 'free', 'status' => 'published']);
+
+        $response = $this->get('/recherche?q=brocante&type=listing')->assertOk();
+
+        $response->assertSee('Brocante fiche')->assertDontSee('Brocante actu');
+    }
+
+    public function test_search_ignores_an_invalid_type_filter(): void
+    {
+        News::create(['title' => 'Brocante actu invalide', 'slug' => 'brocante-actu-invalide', 'body' => 'x', 'status' => 'published']);
+
+        $response = $this->get('/recherche?q=brocante&type=inexistant')->assertOk();
+
+        $response->assertSee('Brocante actu invalide');
+    }
+
     public function test_empty_query_shows_no_results_and_no_alert_form(): void
     {
         $response = $this->get('/recherche')->assertOk();

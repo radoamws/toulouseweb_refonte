@@ -45,8 +45,10 @@
             <div>
                 <p class="text-sm font-semibold text-white">Informations</p>
                 <ul class="mt-3 space-y-2 text-sm">
+                    <li><a href="/a-propos" class="hover:text-white">À propos</a></li>
                     <li><a href="/contact" class="hover:text-white">Contact</a></li>
                     <li><a href="/mentions-legales" class="hover:text-white">Mentions légales</a></li>
+                    <li><a href="/cgv" class="hover:text-white">CGV</a></li>
                     <li><a href="/confidentialite" class="hover:text-white">Confidentialité</a></li>
                 </ul>
             </div>

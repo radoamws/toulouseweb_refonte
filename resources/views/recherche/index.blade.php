@@ -20,7 +20,23 @@
         @endif
 
         @if ($q !== '')
-            <div class="mt-8">
+            {{-- Filtre par type (audit UX, 11/12/2026) : la recherche mélangeait
+            jusqu'ici actualités/agenda/annuaire/annonces sans distinction,
+            rendant difficile de ne consulter qu'une seule section. --}}
+            <div class="mt-5 flex flex-wrap gap-2">
+                <a href="{{ route('recherche.index', ['q' => $q]) }}"
+                   class="rounded-full px-4 py-1.5 text-sm font-medium transition {{ $type === null ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200' }}">
+                    Tout
+                </a>
+                @foreach (\App\Services\Search\UnifiedSearchService::TYPES as $typeKey => $typeLabel)
+                    <a href="{{ route('recherche.index', ['q' => $q, 'type' => $typeKey]) }}"
+                       class="rounded-full px-4 py-1.5 text-sm font-medium transition {{ $type === $typeKey ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-200' }}">
+                        {{ $typeLabel }}
+                    </a>
+                @endforeach
+            </div>
+
+            <div class="mt-5">
                 @if ($results->isEmpty())
                     <p class="text-ink-500">Aucun résultat pour « {{ $q }} ».</p>
                 @else

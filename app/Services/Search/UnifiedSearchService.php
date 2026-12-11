@@ -33,7 +33,15 @@ class UnifiedSearchService
         'classified' => 'Annonce',
     ];
 
-    public function search(string $term, int $limit = 30, ?Carbon $publishedAfter = null): Collection
+    /**
+     * `$type` (une des clés de self::TYPES) restreint la recherche à une
+     * seule section — filtre ajouté lors de l'audit UX du 11/12/2026 pour
+     * éviter qu'un résultat pertinent d'une section soit évincé du top
+     * `$limit` par des résultats plus récents d'une autre section. Chaque
+     * sous-recherche n'est exécutée que si elle correspond au filtre
+     * (aucune requête superflue).
+     */
+    public function search(string $term, int $limit = 30, ?Carbon $publishedAfter = null, ?string $type = null): Collection
     {
         $term = trim($term);
 
@@ -42,10 +50,10 @@ class UnifiedSearchService
         }
 
         return collect()
-            ->concat($this->searchNews($term, $publishedAfter))
-            ->concat($this->searchEvents($term, $publishedAfter))
-            ->concat($this->searchListings($term, $publishedAfter))
-            ->concat($this->searchClassifieds($term, $publishedAfter))
+            ->when($type === null || $type === 'news', fn ($c) => $c->concat($this->searchNews($term, $publishedAfter)))
+            ->when($type === null || $type === 'event', fn ($c) => $c->concat($this->searchEvents($term, $publishedAfter)))
+            ->when($type === null || $type === 'listing', fn ($c) => $c->concat($this->searchListings($term, $publishedAfter)))
+            ->when($type === null || $type === 'classified', fn ($c) => $c->concat($this->searchClassifieds($term, $publishedAfter)))
             ->sortByDesc('date')
             ->take($limit)
             ->values();

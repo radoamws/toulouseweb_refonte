@@ -26,6 +26,9 @@
                     @csrf
                     <x-ui.button type="submit" variant="secondary" size="sm">Renouveler maintenant (+1 an)</x-ui.button>
                 </form>
+                <p class="mt-2 flex items-center gap-1 text-xs text-ink-500">
+                    🔒 Paiement 100% sécurisé par Stripe — aucune donnée bancaire n'est stockée sur ToulouseWeb.
+                </p>
             </div>
         @else
             <div class="mt-4 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-ink-700">
@@ -54,6 +57,9 @@
                     @csrf
                     <x-ui.button type="submit" variant="primary" size="sm">Payer 100€ pour 1 an</x-ui.button>
                 </form>
+                <p class="mt-2 flex items-center gap-1 text-xs text-ink-500">
+                    🔒 Paiement 100% sécurisé par Stripe — aucune donnée bancaire n'est stockée sur ToulouseWeb.
+                </p>
             </div>
         @endif
 

@@ -19,10 +19,17 @@ class SearchController extends Controller
     public function index(Request $request, UnifiedSearchService $search): View
     {
         $q = trim((string) $request->string('q'));
-        $results = $q !== '' ? $search->search($q) : collect();
+
+        // Filtre par type (audit UX, 11/12/2026) : `null` si absent ou
+        // invalide, pour ne jamais passer une valeur arbitraire à la requête.
+        $type = $request->string('type')->toString();
+        $type = array_key_exists($type, UnifiedSearchService::TYPES) ? $type : null;
+
+        $results = $q !== '' ? $search->search($q, type: $type) : collect();
 
         return view('recherche.index', [
             'q' => $q,
+            'type' => $type,
             'results' => $results,
             // Pas de `robots: noindex` explicite ici : même convention que
             // les `?q=` déjà existants de chaque section (annuaire/agenda/

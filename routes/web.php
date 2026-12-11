@@ -16,6 +16,7 @@ use App\Http\Controllers\NewsController;
 use App\Http\Controllers\NewsletterSubscriptionController;
 use App\Http\Controllers\RedirectFallbackController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\StaticPageController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\TransportController;
 use App\Http\Controllers\WebCronController;
@@ -167,6 +168,14 @@ Route::middleware('auth:editor')->group(function () {
 
 // Contact (brief §11).
 Route::get('/contact', [ContactController::class, 'show'])->name('contact.show');
+
+// Pages légales/institutionnelles (audit UX/confiance, 11/12/2026 — le footer
+// liait déjà vers /mentions-legales et /confidentialite sans route ni
+// contenu, voir App\Http\Controllers\StaticPageController).
+Route::get('/mentions-legales', [StaticPageController::class, 'mentionsLegales'])->name('pages.mentions-legales');
+Route::get('/confidentialite', [StaticPageController::class, 'confidentialite'])->name('pages.confidentialite');
+Route::get('/cgv', [StaticPageController::class, 'cgv'])->name('pages.cgv');
+Route::get('/a-propos', [StaticPageController::class, 'aPropos'])->name('pages.a-propos');
 
 // Lignes de transport Tisséo (brief roadmap "contenu", 14/10/2026) — voir
 // App\Console\Commands\ImportTisseoGtfs et TransportController.

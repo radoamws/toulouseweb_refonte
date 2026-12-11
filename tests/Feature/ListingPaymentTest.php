@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Mail\SubmitterNotification;
 use App\Models\Category;
 use App\Models\Listing;
 use App\Models\PaymentAttempt;
 use App\Services\Payments\StripePaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Stripe\Checkout\Session;
 use Stripe\Event;
 use Stripe\Exception\SignatureVerificationException;
@@ -376,6 +378,22 @@ class ListingPaymentTest extends TestCase
             'status' => PaymentAttempt::STATUS_SUCCEEDED,
             'stripe_checkout_session_id' => 'cs_session_1',
         ]);
+    }
+
+    /** Confiance paiement (audit UX, 11/12/2026) : Stripe envoie déjà son reçu, mais ToulouseWeb doit confirmer lui-même que la fiche a bien été mise à jour. */
+    public function test_mark_listing_as_paid_sends_a_confirmation_email_to_the_submitter(): void
+    {
+        Mail::fake();
+
+        $listing = $this->makeListing();
+        $service = app(StripePaymentService::class);
+
+        $service->markListingAsPaid($listing->id, 'cs_session_1');
+
+        Mail::assertSent(SubmitterNotification::class, function (SubmitterNotification $mail) use ($listing) {
+            return $mail->hasTo($listing->submitter_email)
+                && str_contains($mail->heading, 'Paiement confirmé');
+        });
     }
 
     /** Fiche introuvable (webhook arrivé pour un id qui n'existe plus) : paiement reçu mais bloqué, doit rester visible dans l'historique. */
